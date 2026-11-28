@@ -39,7 +39,8 @@ namespace PBBox
             {
                 m_Source = GetComponent<AudioSource>();
                 delayInGameTime = false;
-                lifeTimer.UseUnscaleTime = true;
+                //_lifeTimer.UseUnscaleTime = true;
+                UseUnscaledTime = true;
                 recycleInDisable = true;
             }
         }

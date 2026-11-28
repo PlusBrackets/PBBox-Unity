@@ -34,21 +34,15 @@ namespace PBBox.Properties
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public double Elapsed(double now)
-        {
-            return now - _startTime;
-        }
+        public double Elapsed(double now) => now - _startTime;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool IsCompleted(double now)
-        {
-            return now - _startTime >= _countdown;
-        }
+        public bool IsCompleted(double now) => now - _startTime >= _countdown;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public double Remaining(double now) => Math.Max(0, _countdown - (now - _startTime));
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public double Remaining(double now)
-        {
-            return Math.Max(0, _countdown - (now - _startTime));
-        }
+        public float Progress(double now) => _countdown > 0 ? (float)Math.Clamp((now - _startTime) / _countdown, 0, 1) : 1;
     }
 }

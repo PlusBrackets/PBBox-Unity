@@ -4,6 +4,7 @@
  *@author: PlusBrackets
  --------------------------------------------------------*/
 using System;
+using PBBox.Properties;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -42,14 +43,40 @@ namespace PBBox
             set
             {
                 m_LifeTime = value;
-                if (lifeTimer.state == GameTimer.State.Started)
+                //if (lifeTimer.state == GameTimer.State.Started)
+                //{
+                //    if (value < 0f) lifeTimer.Stop();
+                //    lifeTimer.duration = value;
+                //}
+                //else
+                //{
+                //    if (m_LifeTime > Mathf.Epsilon) lifeTimer.Start(m_LifeTime);
+                //}
+                if (_lifeTimer != null && _lifeTimer.IsStarted)
                 {
-                    if (value < 0f) lifeTimer.Stop();
-                    lifeTimer.duration = value;
+                    if (value < 0f)
+                    {
+                        //取消计时，无限时间
+                        _lifeTimer.Stop();
+                    }
+                    else
+                    {
+                        _lifeTimer.StartFrom(_lifeTimer.StartTime, value);
+                    }
                 }
-                else
+            }
+        }
+        [SerializeField]
+        private bool m_UseUnscaledTime = false;
+        public bool UseUnscaledTime
+        {
+            get => m_UseUnscaledTime;
+            set
+            {
+                m_UseUnscaledTime = value;
+                if (_lifeTimer != null)
                 {
-                    if (m_LifeTime > Mathf.Epsilon) lifeTimer.Start(m_LifeTime);
+                    _lifeTimer.ChangeClock(m_UseUnscaledTime ? Clocks.GameUnscaleTime : Clocks.GameTime);
                 }
             }
         }
@@ -57,9 +84,10 @@ namespace PBBox
         public bool delayInGameTime = true;
         [Tooltip("在disable时立刻回收")]
         public bool recycleInDisable = false;
-        [SerializeField]
-        protected GameDualityTimer lifeTimer = new GameDualityTimer();
-        public GameDualityTimer LifeTimer => lifeTimer;
+        //[SerializeField]
+        //protected GameDualityTimer lifeTimer = new GameDualityTimer();
+        //public GameDualityTimer LifeTimer => lifeTimer;
+        private Timer _lifeTimer = new Timer(Clocks.GameTime);
         // [SerializeField]
         // protected PoolObjectEvent m_OnSpawnedEvent;
         // public PoolObjectEvent onSpawnedEvent
@@ -101,7 +129,8 @@ namespace PBBox
             m_IsInRecycle = false;
             if (lifeTime >= 0f)
             {
-                lifeTimer.Start(lifeTime);
+                _lifeTimer.ChangeClock(m_UseUnscaledTime ? Clocks.GameUnscaleTime : Clocks.GameTime);
+                _lifeTimer.Start(lifeTime);
             }
 
             // this.pool = pool;
@@ -122,15 +151,15 @@ namespace PBBox
             OnDespawnedEvent?.Invoke(this);
             OnDespawned();
             IsSpawned = false;
-            lifeTimer.Stop();
+            _lifeTimer.Stop();
         }
 
         protected virtual void LateUpdate()
         {
-            if (lifeTimer.IsOver())
+            if (_lifeTimer.IsCompleted)
             {
                 EndLife();
-                lifeTimer.Stop();
+                _lifeTimer.Stop();
             }
         }
 

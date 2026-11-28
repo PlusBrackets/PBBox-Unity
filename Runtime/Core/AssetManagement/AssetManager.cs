@@ -108,7 +108,6 @@ namespace PBBox.AssetManagement
 
         public void ReleaseAsset<TAsset>(string key, ref TAsset asset, int loadType) where TAsset : class
         {
-            //TODO 进行释放
             var loader = GetLoader(key, loadType);
             if (loader != null)
             {

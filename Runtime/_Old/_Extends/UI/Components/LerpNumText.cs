@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using PBBox;
+using PBBox.Properties;
 
 namespace PBBox.UI
 {
@@ -30,22 +31,25 @@ namespace PBBox.UI
         {
             get
             {
-                return timer != null ? timer.UseUnscaleTime : m_UseUnscaleTime;
+                return m_UseUnscaleTime;
             }
             set
             {
                 if (timer != null)
-                    timer.UseUnscaleTime = value;
+                {
+                    timer.ChangeClock(useUnscaleTime? Clocks.GameUnscaleTime : Clocks.GameTime);
+                }
                 m_UseUnscaleTime = value;
             }
         }
-        private GameDualityTimer timer;
+        //private GameDualityTimer timer;
+        private Timer timer;
 
         public string prefix;
         public string suffix;
         public bool intNumber = true;
         public string numFormat;
-        public bool isLerping => timer == null ? false : !timer.isStoped;
+        public bool isLerping => timer == null ? false : timer.IsStarted;
         private Coroutine m_ShowingAnim;
 
         private Text m_Text;
@@ -79,11 +83,12 @@ namespace PBBox.UI
 
         private void OnDisable()
         {
-            if (m_ShowingAnim != null)
-            {
-                StopCoroutine(m_ShowingAnim);
-                m_ShowingAnim = null;
-            }
+            //if (m_ShowingAnim != null)
+            //{
+            //    StopCoroutine(m_ShowingAnim);
+            //    m_ShowingAnim = null;
+            //}
+            this.StopCoroutine(ref m_ShowingAnim);
             if (isLerping)
             {
                 SetNumber(m_Num);
@@ -111,8 +116,12 @@ namespace PBBox.UI
                 fromNum = m_Num;
                 m_Num = value;
                 if (timer == null)
-                    timer = new GameDualityTimer(useUnscaleTime);
-                m_ShowingAnim = StartCoroutine(WaitForLerpNum());
+                {
+                    //timer = new GameDualityTimer(useUnscaleTime);
+                    timer = new Timer(useUnscaleTime ? Clocks.GameUnscaleTime : Clocks.GameTime);
+                }
+                //m_ShowingAnim = StartCoroutine(WaitForLerpNum());
+                this.StartCoroutine(ref m_ShowingAnim, WaitForLerpNum());
             }
             else
             {
@@ -125,12 +134,13 @@ namespace PBBox.UI
         private IEnumerator WaitForLerpNum()
         {
             timer.Start(lerpTime);
-            while (timer.state == GameTimer.State.Started)
+            //while (timer.state == GameTimer.State.Started)
+            while (timer.IsStarted)
             {
-                float t = lerpCurve.Evaluate(timer.progress);
+                float t = lerpCurve.Evaluate(timer.Progress);
                 showingNum = Mathf.Lerp(fromNum, num, t);
                 m_Text.text = CombineShowText(showingNum);
-                if (timer.IsOver())
+                if (timer.IsCompleted)
                 {
                     timer.Stop();
                     break;

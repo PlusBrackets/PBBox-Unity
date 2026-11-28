@@ -67,7 +67,7 @@ namespace PBBox
         {
             if (_asset == null)
             {
-                _asset = IAssetManager.Instance.LoadAsset<TAsset>(Key, LoadType);
+                _asset = IAssetManager.Instance.AcquireAsset<TAsset>(Key, LoadType);
             }
 #if PB_TEST_LOG || UNITY_EDITOR
             else
@@ -87,7 +87,7 @@ namespace PBBox
         {
             if (_asset == null)
             {
-                _asset = await IAssetManager.Instance.LoadAssetAsync<TAsset>(Key, LoadType, null);
+                _asset = await IAssetManager.Instance.AcquireAssetAsync<TAsset>(Key, LoadType, null);
             }
 #if PB_TEST_LOG || UNITY_EDITOR
             else

@@ -4,6 +4,8 @@
  *@author: PlusBrackets
  --------------------------------------------------------*/
 using System;
+using System.Runtime.CompilerServices;
+
 #if UNITY_5_3_OR_NEWER
 using Unity.Scripting.LifecycleManagement;
 #endif
@@ -16,27 +18,43 @@ namespace PBBox.Properties
         double Now { get; }
     }
 
+    public interface IUpdatableClock
+    {
+        /// <summary>
+        /// 当时钟的时间被更新时触发，参数为新的时间和时间增量。
+        /// </summary>
+        event Action<double, double> OnTimeUpdated;
+
+        void Update(double newTime);
+    }
+
     /// <summary>
     /// 基础的时钟，允许用户手动设置和推进时间。
     /// </summary>
-    public class Clock : IClock
+    public class Clock : IClock, IUpdatableClock
     {
         private double _now;
         public double Now => _now;
+        public event Action<double, double> OnTimeUpdated;
 
         public Clock(double initialTime = 0)
         {
             _now = initialTime;
         }
 
-        public void SetTime(double time)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void Update(double newTime)
         {
-            _now = time;
+            double previous = _now;
+            _now = newTime;
+            OnTimeUpdated?.Invoke(_now, newTime - previous);
         }
-
+        
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Advance(double delta)
         {
             _now += delta;
+            OnTimeUpdated?.Invoke(_now, delta);
         }
     }
     

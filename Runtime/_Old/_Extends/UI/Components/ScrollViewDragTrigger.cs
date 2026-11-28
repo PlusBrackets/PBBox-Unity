@@ -17,6 +17,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using UnityEngine.Events;
+using PBBox.Properties;
 
 namespace PBBox.UI
 {
@@ -32,8 +33,8 @@ namespace PBBox.UI
         {
             public bool isReady { get; internal set; } = false;
             public float outDistance { get; internal set; } = 0f;
-            internal GameUnscaleTimer holdTimer = new GameUnscaleTimer();
-            public float passedTime => holdTimer.passTime;
+            internal Timer holdTimer = new Timer(Clocks.GameUnscaleTime);
+            public float passedTime => (float)holdTimer.Elapsed;
             public bool isDragging{get; internal set;} = false;
         }
 
@@ -182,7 +183,7 @@ namespace PBBox.UI
                 if (kp.Value.isReady)
                 {
                     kp.Value.isReady = false;
-                    if (canTrigger && checkElasticEventDirection.HasFlag(kp.Key) && kp.Value.holdTimer.IsOver())
+                    if (canTrigger && checkElasticEventDirection.HasFlag(kp.Key) && kp.Value.holdTimer.IsCompleted)
                     {
                         onElasticTrigger.Invoke(kp.Key);
                     }

@@ -7,6 +7,7 @@ using System;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 using UnityEngine;
+using PBBox.Properties;
 
 namespace PBBox
 {
@@ -89,9 +90,10 @@ namespace PBBox
         /// </summary>
         public int maxCost = 100;
         int currentCost;
-        public bool isDestroyed{get;private set;} = false;
+        public bool isDestroyed { get; private set; } = false;
 
-        GameDualityTimer delayTimer = new GameDualityTimer();
+        //GameDualityTimer delayTimer = new GameDualityTimer();
+        Timer delayTimer = new Timer(Clocks.GameTime);
 
         #endregion
         #region static
@@ -241,13 +243,18 @@ namespace PBBox
         {
             return Do(async () =>
             {
-                delayTimer.UseUnscaleTime = useUnscaleTime;
+                //delayTimer.UseUnscaleTime = useUnscaleTime;
+                delayTimer.ChangeClock(useUnscaleTime ? Clocks.GameUnscaleTime : Clocks.GameTime);
                 delayTimer.Start(second);
-                await delayTimer.WaitForEnd();
+                //await delayTimer.WaitForEnd();
                 // while (!delayTimer.IsOver())
                 // {
                     // await Task.Delay(Mathf.Max(1, Mathf.RoundToInt(delayTimer.countDown) * 500));
                 // }
+                while(delayTimer.IsStarted && !delayTimer.IsCompleted)
+                {
+                    await Task.Delay(1);
+                }
                 return;
             });
         }
@@ -262,7 +269,7 @@ namespace PBBox
         {
             return Do(async () =>
             {
-                checkInterval = Mathf.Max(1,checkInterval);
+                checkInterval = Mathf.Max(1, checkInterval);
                 while (!until.Invoke() && isActing)
                 {
                     await Task.Delay(checkInterval);
@@ -281,14 +288,20 @@ namespace PBBox
         /// <returns></returns>
         public ActionQueue Loop(Action action,Func<int,bool> canLoop,float loopInterval,bool useUnscaleTime = false){
             return Do(async ()=>{
-                int times =  0;
-                delayTimer.UseUnscaleTime = useUnscaleTime;
+                int times = 0;
+                //delayTimer.UseUnscaleTime = useUnscaleTime;
+                delayTimer.ChangeClock(useUnscaleTime ? Clocks.GameUnscaleTime : Clocks.GameTime);
+        
                 while (canLoop(times) && isActing)
                 {
                     action?.Invoke();
                     times++;
                     delayTimer.Start(loopInterval);
-                    await delayTimer.WaitForEnd();
+                    //await delayTimer.WaitForEnd();
+                    while (delayTimer.IsStarted && !delayTimer.IsCompleted)
+                    {
+                        await Task.Delay(1);
+                    }
                 }
             });
         }

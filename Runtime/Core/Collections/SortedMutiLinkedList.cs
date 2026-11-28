@@ -333,11 +333,6 @@ namespace PBBox.Collections
             Clear();
         }
 
-        public void Release()
-        {
-            ReferencePool.Release(this);
-        }
-
         [StructLayout(LayoutKind.Auto)]
         public struct Enumerator : IEnumerator<TValue>, IEnumerator
         {

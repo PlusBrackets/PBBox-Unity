@@ -42,7 +42,7 @@ namespace PBBox
         /// </summary>
         /// <typeparam name="TEvent"></typeparam>
         /// <param name="eventData"></param>
-        void Publish<TEvent>(TEvent eventData) where TEvent : IEvent;
+        void Publish<TEvent>(TEvent eventData, Action<TEvent> afterPublish = null) where TEvent : IEvent;
 
         /// <summary>
         /// 订阅特定值类型事件，可用于大型结构体类型的事件数据
@@ -66,7 +66,7 @@ namespace PBBox
         /// </summary>
         /// <typeparam name="TEvent"></typeparam>
         /// <param name="eventData"></param>
-        void Publish<TEvent>(in TEvent eventData) where TEvent : struct, IEvent;
+        void Publish<TEvent>(in TEvent eventData, Action<TEvent> afterPublish = null) where TEvent : struct, IEvent;
 
         /// <summary>
         /// 订阅通用事件, 通过事件ID进行订阅
@@ -91,7 +91,7 @@ namespace PBBox
         /// <typeparam name="TData"></typeparam>
         /// <param name="eventId"></param>
         /// <param name="eventData"></param>
-        void Publish<TData>(int eventId, TData eventData);
+        void Publish<TData>(int eventId, TData eventData, Action<TData> afterPublish = null);
 
         /// <summary>
         /// 发布通用事件，通过事件ID进行发布，可用于大型结构体类型的事件数据
@@ -99,13 +99,13 @@ namespace PBBox
         /// <typeparam name="TData"></typeparam>
         /// <param name="eventId"></param>
         /// <param name="eventData"></param>
-        void Publish<TData>(int eventId, in TData eventData) where TData : struct;
+        void Publish<TData>(int eventId, in TData eventData, Action<TData> afterPublish = null) where TData : struct;
 
         /// <summary>
         /// 发布通用事件，通过事件ID进行发布
         /// </summary>
         /// <param name="eventId"></param>
-        void Publish(int eventId);
+        void Publish(int eventId, Action afterPublish = null);
 
         /// <summary>
         /// 订阅通用事件，通过事件ID进行订阅

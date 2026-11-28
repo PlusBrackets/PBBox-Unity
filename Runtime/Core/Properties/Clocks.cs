@@ -42,8 +42,8 @@ namespace PBBox.Properties
         /// </summary>
         public static void UpdateCachedClocks()
         {
-            _stopwatchCached.SetTime(Stopwatch.Now);
-            _systemCached.SetTime(System.Now);
+            _stopwatchCached.Update(Stopwatch.Now);
+            _systemCached.Update(System.Now);
         }
 
     }

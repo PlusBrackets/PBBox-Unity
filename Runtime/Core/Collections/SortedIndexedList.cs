@@ -333,6 +333,7 @@ namespace PBBox.Collections
             return GetEnumerator();
         }
 
+        // 等待处理的添加或移除操作
         [StructLayout(LayoutKind.Auto)]
         private struct AddRemoveOperation
         {

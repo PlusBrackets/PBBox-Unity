@@ -56,7 +56,7 @@ namespace PBBox
                 if (fromAssetManager)
                 {
                     //template = AssetManager.LoadAssetSync<GameObject>(name)?.GetComponent<AudioSource>();
-                    template = IAssetManager.Instance.LoadAsset<AudioSource>(name, AssetLoadType.Addressable);
+                    template = IAssetManager.Instance.AcquireAsset<AudioSource>(name, AssetLoadType.Addressable);
                     if (template != null)
                     {
                         m_TemplatesFromAssetManager.Value.Add(name);
@@ -140,7 +140,7 @@ namespace PBBox
             if (!string.IsNullOrEmpty(audioName))
             {
                 //_source.clip = AssetManager.LoadAssetSync<AudioClip>(audioName);
-                _source.clip = IAssetManager.Instance.LoadAsset<AudioClip>(audioName, AssetLoadType.Addressable);
+                _source.clip = IAssetManager.Instance.AcquireAsset<AudioClip>(audioName, AssetLoadType.Addressable);
             }
             float _dur = fixedDuration.HasValue ? fixedDuration.Value : -1;
             apo.lifeTime = _dur;

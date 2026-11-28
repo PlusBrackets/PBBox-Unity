@@ -60,7 +60,7 @@ namespace PBBox
         /// <returns></returns>
         public static TAsset AcquireAsset<TAsset>(this IAssetManager manager, AssetKey assetKey) where TAsset : class
         {
-            return manager.LoadAsset<TAsset>(assetKey.Key, assetKey.LoadType);
+            return manager.AcquireAsset<TAsset>(assetKey.Key, (int)assetKey.LoadType);
         }
 
         /// <summary>
@@ -98,13 +98,13 @@ namespace PBBox
         /// <returns></returns>
         public static Task<IList<TAsset>> AcquireAssetsAsync<TAsset>(this IAssetManager manager, AssetKey assetKey, System.Action<IList<TAsset>> callBack = null) where TAsset : class
         {
-            return manager.AcquireAssetsAsync<TAsset>(assetKey.Key, assetKey.LoadType, callBack);
+            return manager.AcquireAssetsAsync<TAsset>(assetKey.Key, (int)assetKey.LoadType, callBack);
         }
 
         /// <summary>
         /// 释放资源对象的引用计数，如果引用计数为0，则根据卸载策略进行资源卸载
         /// </summary>
-        /// <typeparam name="TAssetOrAssets"></typeparam>
+        /// <typeparam name="TAssetOrAssets">Asset类型或者List<TAsset></typeparam>
         /// <param name="manager"></param>
         /// <param name="assetKey"></param>
         /// <param name="asset"></param>
@@ -120,7 +120,7 @@ namespace PBBox
         /// <param name="assetKey"></param>
         public static void ReleaseAsset(this IAssetManager manager, AssetKey assetKey)
         {
-            manager.ReleaseAsset(assetKey.Key, assetKey.LoadType);
+            manager.ReleaseAsset(assetKey.Key, (int)assetKey.LoadType);
         }
     }
 }

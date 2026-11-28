@@ -17,13 +17,13 @@ namespace PBBox.Properties
 
         public IClock Clock { get; private set; }
         /// <summary>
-        /// 获取计时器的开始时间，未开始则返回null
+        /// 获取计时器的开始时间，未开始则返回negative infinity
         /// </summary>
-        public double? StartTime { get; private set; } = null;
+        public double StartTime { get; private set; } = double.NegativeInfinity;
         /// <summary>
-        /// 获取计时器的上一次暂停时间，未暂停则返回null
+        /// 获取计时器的上一次暂停时间，未暂停则返回negative infinity
         /// </summary>
-        public double? LastPausedTime { get; private set; } = null;
+        public double LastPausedTime { get; private set; } = double.NegativeInfinity;
         /// <summary>
         /// 计时器上一次暂停的总暂停时间
         /// </summary>
@@ -36,19 +36,20 @@ namespace PBBox.Properties
         /// <summary>
         /// 获取计时器从开始到当前的总经过时间，包含暂停的时间
         /// </summary>
-        public double TotalElapsed => StartTime.HasValue ? Clock.Now - StartTime.Value : 0;
+        public double TotalElapsed => IsStarted ? Clock.Now - StartTime : 0;
         /// <summary>
         /// 获取计时器的剩余时间，未设置倒计时则返回-1
         /// </summary>
         public double Remaining => _timer.Remaining;
+        public float Progress => _timer.Progress;
         public bool HasCountdown => _timer.HasCountdown;
 
         /// <summary>
         /// 判断倒计时是否已经完成，若未设置倒计时则返回false
         /// </summary>
         public bool IsCompleted => _timer.IsCompleted;
-        public bool IsStarted => StartTime.HasValue;
-        public bool IsPaused => LastPausedTime.HasValue;
+        public bool IsStarted => !double.IsNegativeInfinity(StartTime);
+        public bool IsPaused => !double.IsNegativeInfinity(LastPausedTime);
         /// <summary>
         /// 判断计时器是否正在运行，即已经启动且未暂停
         /// </summary>
@@ -98,20 +99,24 @@ namespace PBBox.Properties
         /// <param name="lastPausedTime"></param>
         /// <param name="lastPausedTotalTime"></param>
         /// <param name="countdown"></param>
-        public void StartByStatus(double startTime, double? lastPausedTime, double lastPausedTotalTime, double? countdown = null)
+        public void StartByStatus(double startTime, double? lastPausedTime, double lastPausedTotalTime, double? countdown)
         {
             Stop();
             StartTime = startTime;
-            LastPausedTime = lastPausedTime;
-            LastPausedTotalTime = lastPausedTotalTime;
-            if (LastPausedTime.HasValue)
+            if (!IsStarted)
             {
-                var elapsed = LastPausedTime.Value - StartTime.Value - LastPausedTotalTime;
+                return;
+            }
+            LastPausedTime = lastPausedTime ?? double.NegativeInfinity;
+            LastPausedTotalTime = lastPausedTotalTime;
+            if (IsPaused)
+            {
+                var elapsed = LastPausedTime - StartTime - LastPausedTotalTime;
                 _timer = new TimerLite(Clocks.Zero, -elapsed, countdown);
             }
             else
             {
-                _timer = new TimerLite(Clock, StartTime.Value + LastPausedTotalTime, countdown);
+                _timer = new TimerLite(Clock, StartTime + LastPausedTotalTime, countdown);
             }
         }
 
@@ -122,7 +127,7 @@ namespace PBBox.Properties
         /// <param name="totalElapsed"></param>
         /// <param name="isPaused"></param>
         /// <param name="countdown"></param>
-        public void StartByStatus(double elapsed, double totalElapsed, bool isPaused, double? countdown = null)
+        public void StartByStatus(double elapsed, double totalElapsed, bool isPaused, double? countdown)
         {
             Stop();
             var now = Clock.Now;
@@ -135,7 +140,7 @@ namespace PBBox.Properties
             }
             else
             {
-                _timer = new TimerLite(Clock, StartTime.Value + LastPausedTotalTime, countdown);
+                _timer = new TimerLite(Clock, StartTime + LastPausedTotalTime, countdown);
             }
         }
 
@@ -143,29 +148,29 @@ namespace PBBox.Properties
         public void Stop()
         {
             _timer = TimerLite.Empty;
-            StartTime = null;
-            LastPausedTime = null;
+            StartTime = double.NegativeInfinity;
+            LastPausedTime = double.NegativeInfinity;
             LastPausedTotalTime = 0;
         }
 
         public void Pause()
         {
-            if (StartTime.HasValue && !LastPausedTime.HasValue)
+            if (IsStarted && !IsPaused)
             {
                 LastPausedTime = Clock.Now;
-                var elapsed = LastPausedTime.Value - _timer.StartTime;
+                var elapsed = LastPausedTime - _timer.StartTime;
                 _timer = new TimerLite(Clocks.Zero, -elapsed, _timer.Countdown);
             }
         }
 
         public void Resume()
         {
-            if (StartTime.HasValue && LastPausedTime.HasValue)
+            if (IsStarted && IsPaused)
             {
-                LastPausedTotalTime += Clock.Now - LastPausedTime.Value;
-                var newStartTime = StartTime.Value + LastPausedTotalTime;
+                LastPausedTotalTime += Clock.Now - LastPausedTime;
+                var newStartTime = StartTime + LastPausedTotalTime;
                 _timer = new TimerLite(Clock, newStartTime, _timer.Countdown);
-                LastPausedTime = null;
+                LastPausedTime = double.NegativeInfinity;
             }
         }
 
@@ -188,7 +193,7 @@ namespace PBBox.Properties
             }
             var oldClock = Clock;
             Clock = newClock;
-            if (!StartTime.HasValue)
+            if (!IsStarted)
             {
                 // 没有开始时间，说明计时器未启动，无需调整
                 return;
@@ -196,15 +201,15 @@ namespace PBBox.Properties
             var offset = Clock.Now - oldClock.Now;
             // 调整开始时间以保证经过时间不受时钟变化影响
             StartTime += offset;
-            if (LastPausedTime.HasValue)
+            if (IsPaused)
             {
                 // 如果计时器处于暂停状态，需要调整暂停时间以匹配新的时钟
-                LastPausedTime = LastPausedTime.Value + offset;
+                LastPausedTime = LastPausedTime + offset;
             }
             else
             {
                 // 如果计时器处于运行状态，重新创建计时器快照以匹配新的时钟
-                var newStartTime = StartTime.Value + LastPausedTotalTime;
+                var newStartTime = StartTime + LastPausedTotalTime;
                 _timer = new TimerLite(Clock, newStartTime, _timer.Countdown);
             }
         }

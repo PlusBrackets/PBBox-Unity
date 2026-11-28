@@ -30,6 +30,7 @@ namespace PBBox.Properties
         /// 获取计时器的剩余时间
         /// </summary>
         public double Remaining => Math.Max(0, _countdown - Elapsed);
+        public float Progress => _countdown > 0 ? (float)Math.Clamp(Elapsed / _countdown, 0, 1) : 1;
         /// <summary>
         /// 判断倒计时是否已经完成
         /// </summary>
@@ -71,27 +72,52 @@ namespace PBBox.Properties
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static TimerLite StartNow(IClock clock)
-        {
-            return new TimerLite(clock, clock.Now, null);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static TimerLite StartNow(IClock clock, double? countdown)
+        public static TimerLite StartNow(IClock clock, double? countdown = null)
         {
             return new TimerLite(clock, clock.Now, countdown);
         }
 
+        /// <summary>
+        /// 从指定的计时器开始一个新的计时器，使用指定的倒计时时间
+        /// </summary>
+        /// <param name="timer"></param>
+        /// <param name="countdown"></param>
+        /// <returns></returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static TimerLite StartFrom(IClock clock, double startTime)
+        public static TimerLite StartNow(TimerLite timer, double? countdown = null)
         {
-            return new TimerLite(clock, startTime, null);
+            return new TimerLite(timer.Clock, timer.Clock.Now, countdown);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static TimerLite StartFrom(IClock clock, double startTime, double? countdown)
+        public static TimerLite StartFrom(IClock clock, double startTime, double? countdown = null)
         {
             return new TimerLite(clock, startTime, countdown);
+        }
+
+        /// <summary>
+        /// 从指定的计时器开始一个新的计时器，使用指定的倒计时时间
+        /// </summary>
+        /// <param name="timer"></param>
+        /// <param name="countdown"></param>
+        /// <returns></returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static TimerLite StartFrom(TimerLite timer, double? countdown = null)
+        {
+            return new TimerLite(timer.Clock, timer.StartTime, countdown);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static TimerLite ChangeClock(TimerLite timer, IClock newClock)
+        {
+#if UNITY_EDITOR || PB_TEST_LOG
+            if (newClock == null)
+            {
+                throw new ArgumentNullException(nameof(newClock));
+            }
+#endif
+            var offset = newClock.Now - timer.Clock.Now;
+            return new TimerLite(newClock, timer.StartTime + offset, timer.Countdown);
         }
     }
 

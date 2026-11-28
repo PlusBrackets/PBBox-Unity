@@ -57,29 +57,37 @@ namespace PBBox.Event
         {
             public int EventId;
             public EventSubject Subject;
+            public Action AfterPublish;
 
-            public PendingIdEvent(EventSubject subject, int eventId)
+            public PendingIdEvent(EventSubject subject, int eventId, Action afterPublish)
             {
                 Subject = subject;
                 EventId = eventId;
+                AfterPublish = afterPublish;
             }
 
             public override void Publish()
             {
                 Subject?.Publish();
+                AfterPublish?.Invoke();
             }
         }
 
-        private class PendingIdEvent<TData> : PendingIdEvent
+        private class PendingIdEvent<TData> : PendingEventBase
         {
+            public int EventId;
+            public EventSubject Subject;
             private TData _eventData;
             private bool _isInParamEvent;
+            public Action<TData> AfterPublish;
 
-            public PendingIdEvent(EventSubject subject, int eventId, TData eventData, bool isInParamEvent)
-                : base(subject, eventId)
+            public PendingIdEvent(EventSubject subject, int eventId, TData eventData, bool isInParamEvent, Action<TData> afterPublish)
             {
+                Subject = subject;
+                EventId = eventId;
                 _eventData = eventData;
                 _isInParamEvent = isInParamEvent;
+                AfterPublish = afterPublish;
             }
 
             public override void Publish()
@@ -92,6 +100,7 @@ namespace PBBox.Event
                 {
                     Subject?.Publish(_eventData);
                 }
+                AfterPublish?.Invoke(_eventData);
             }
         }
 
@@ -100,12 +109,14 @@ namespace PBBox.Event
             private EventSubject<TEvent> Subject;
             private TEvent _event;
             private bool _isInParamEvent;
+            private Action<TEvent> AfterPublish;
 
-            public PendingTypedEvent(EventSubject<TEvent> subject, TEvent ev, bool isInParamEvent)
+            public PendingTypedEvent(EventSubject<TEvent> subject, TEvent ev, bool isInParamEvent, Action<TEvent> afterPublish)
             {
                 Subject = subject;
                 _event = ev;
                 _isInParamEvent = isInParamEvent;
+                AfterPublish = afterPublish;
             }
 
             public override void Publish()
@@ -118,6 +129,7 @@ namespace PBBox.Event
                 {
                     Subject?.Publish(_event);
                 }
+                AfterPublish?.Invoke(_event);
             }
         }
 

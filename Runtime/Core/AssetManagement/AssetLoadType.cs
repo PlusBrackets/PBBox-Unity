@@ -38,12 +38,6 @@ namespace PBBox
             => manager.AcquireAsset<TAsset>(key, (int)loadType);
 
         /// <summary>
-        /// 获取Asset并增加引用次数，如果未加载则先加载再返回
-        /// </summary>
-        public static TAsset LoadAsset<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType) where TAsset : class
-            => manager.AcquireAsset<TAsset>(key, (int)loadType);
-
-        /// <summary>
         /// 获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
         public static IList<TAsset> AcquireAssets<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType) where TAsset : class
@@ -54,12 +48,6 @@ namespace PBBox
         /// </summary>
         public static Task<TAsset> AcquireAssetAsync<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType, Action<TAsset> callBack = null) where TAsset : class
             => manager.AcquireAssetAsync(key, (int)loadType, callBack);
-
-        /// <summary>
-        /// 异步获取Asset并增加引用次数，如果未加载则先加载再返回
-        /// </summary>
-        public static Task<TAsset> LoadAssetAsync<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType, Action<TAsset> onFinish = null) where TAsset : class
-            => manager.AcquireAssetAsync(key, (int)loadType, onFinish);
 
         /// <summary>
         /// 异步获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回

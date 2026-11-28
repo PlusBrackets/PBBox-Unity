@@ -23,6 +23,8 @@ namespace PBBox.Event
         private List<PendingEventBase> _pendingEvents;
         private List<PendingEventBase> _pendingEventsTemp;
 
+        internal EventManager() { }
+
         public void OnCreateAsSingleton()
         {
 #if UNITY_5_3_OR_NEWER
@@ -117,7 +119,7 @@ namespace PBBox.Event
             subject?.Unsubscribe(handler, order);
         }
 
-        public void Publish<TEvent>(TEvent eventData) where TEvent : IEvent
+        public void Publish<TEvent>(TEvent eventData, Action<TEvent> afterPublish = null) where TEvent : IEvent
         {
             var type = typeof(TEvent);
             if (!_typedSubjects.Value.TryGetValue(type, out var container))
@@ -126,9 +128,14 @@ namespace PBBox.Event
             }
             if (container.DefaultSubjectLater != null && container.DefaultSubjectLater is EventSubject<TEvent> laterSubject)
             {
-                QueueLaterEvent(new PendingTypedEvent<TEvent>(laterSubject, eventData, false));
+                QueueLaterEvent(new PendingTypedEvent<TEvent>(laterSubject, eventData, false, afterPublish));
+                (container.DefaultSubject as EventSubject<TEvent>)?.Publish(eventData);
             }
-            (container.DefaultSubject as EventSubject<TEvent>)?.Publish(eventData);
+            else
+            {
+                (container.DefaultSubject as EventSubject<TEvent>)?.Publish(eventData);
+                afterPublish?.Invoke(eventData);
+            }
         }
 
         #endregion
@@ -147,7 +154,7 @@ namespace PBBox.Event
             subject?.Unsubscribe(handler, order);
         }
 
-        public void Publish<TEvent>(in TEvent eventData) where TEvent : struct, IEvent
+        public void Publish<TEvent>(in TEvent eventData, Action<TEvent> afterPublish = null) where TEvent : struct, IEvent
         {
             var type = typeof(TEvent);
             if (!_typedSubjects.Value.TryGetValue(type, out var container))
@@ -156,9 +163,14 @@ namespace PBBox.Event
             }
             if (container.DefaultSubjectLater != null && container.DefaultSubjectLater is EventSubject<TEvent> laterSubject)
             {
-                QueueLaterEvent(new PendingTypedEvent<TEvent>(laterSubject, eventData, true));
+                QueueLaterEvent(new PendingTypedEvent<TEvent>(laterSubject, eventData, true, afterPublish));
+                (container.DefaultSubject as EventSubject<TEvent>)?.Publish(in eventData);
             }
-            (container.DefaultSubject as EventSubject<TEvent>)?.Publish(in eventData);
+            else
+            {
+                (container.DefaultSubject as EventSubject<TEvent>)?.Publish(in eventData);
+                afterPublish?.Invoke(eventData);
+            }
         }
         #endregion
 
@@ -176,7 +188,7 @@ namespace PBBox.Event
             subject?.Unsubscribe(handler, order);
         }
 
-        public void Publish<TData>(int eventId, TData eventData)
+        public void Publish<TData>(int eventId, TData eventData, Action<TData> afterPublish = null)
         {
             if (!_idSubjects.Value.TryGetValue(eventId, out var container))
             {
@@ -184,12 +196,17 @@ namespace PBBox.Event
             }
             if (container.SubjectLater != null)
             {
-                QueueLaterEvent(new PendingIdEvent<TData>(container.SubjectLater, eventId, eventData, false));
+                QueueLaterEvent(new PendingIdEvent<TData>(container.SubjectLater, eventId, eventData, false, afterPublish));
+                container.Subject?.Publish(eventData);
             }
-            container.Subject?.Publish(eventData);
+            else
+            {
+                container.Subject?.Publish(eventData);
+                afterPublish?.Invoke(eventData);
+            }
         }
 
-        public void Publish<TData>(int eventId, in TData eventData) where TData : struct
+        public void Publish<TData>(int eventId, in TData eventData, Action<TData> afterPublish = null) where TData : struct
         {
             if (!_idSubjects.Value.TryGetValue(eventId, out var container))
             {
@@ -197,12 +214,17 @@ namespace PBBox.Event
             }
             if (container.SubjectLater != null)
             {
-                QueueLaterEvent(new PendingIdEvent<TData>(container.SubjectLater, eventId, eventData, true));
+                QueueLaterEvent(new PendingIdEvent<TData>(container.SubjectLater, eventId, eventData, true, afterPublish));
+                container.Subject?.Publish(in eventData);
             }
-            container.Subject?.Publish(in eventData);
+            else
+            {
+                container.Subject?.Publish(in eventData);
+                afterPublish?.Invoke(eventData);
+            }
         }
 
-        public void Publish(int eventId)
+        public void Publish(int eventId, Action afterPublish = null)
         {
             if (!_idSubjects.Value.TryGetValue(eventId, out var container))
             {
@@ -210,9 +232,14 @@ namespace PBBox.Event
             }
             if (container.SubjectLater != null)
             {
-                QueueLaterEvent(new PendingIdEvent(container.SubjectLater, eventId));
+                QueueLaterEvent(new PendingIdEvent(container.SubjectLater, eventId, afterPublish));
+                container.Subject?.Publish();
             }
-            container.Subject?.Publish();
+            else
+            {
+                container.Subject?.Publish();
+                afterPublish?.Invoke();
+            }
         }
 
         #endregion

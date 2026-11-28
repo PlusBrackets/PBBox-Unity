@@ -26,13 +26,13 @@ namespace PBBox.Properties
 
         private static void OnFrameUpdate(in FrameUpdateEvent ev)
         {
-            _gameTime.SetTime(ev.TotalTime);
+            _gameTime.Update(ev.TotalTime);
             UpdateCachedClocks();
         }
         
         private static void OnFixedUpdate(in FrameUpdateEvent ev)
         {
-            _gameUnscaleTime.SetTime(ev.TotalTime);
+            _gameUnscaleTime.Update(ev.TotalTime);
         }
     }
 }
