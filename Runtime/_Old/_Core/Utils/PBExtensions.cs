@@ -4,6 +4,7 @@
  *@author: PlusBrackets
  --------------------------------------------------------*/
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace PBBox
 {
@@ -68,11 +69,13 @@ namespace PBBox
             return RandomUtils.RandomArrayItems(target, count, canRepeat);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Push<T>(this IList<T> target, T value)
         {
             target.Add(value);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static T Pop<T>(this IList<T> target)
         {
             T value = target[target.Count - 1];

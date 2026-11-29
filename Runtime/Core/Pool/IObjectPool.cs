@@ -1,0 +1,92 @@
+/*--------------------------------------------------------
+ *Copyright (c) 2016-2026 PlusBrackets
+ *@update: 2026.11.30
+ *@author: PlusBrackets
+ --------------------------------------------------------*/
+using PBBox.Properties;
+
+namespace PBBox.Pool
+{
+    /// <summary>
+    /// 对象池中对象被租用时的处理接口
+    /// </summary>
+    public interface IPoolObjectOnRentHandler
+    {
+        void OnRent();
+    }
+
+    /// <summary>
+    /// 对象池中对象被归还时的处理接口
+    /// </summary>
+    public interface IPoolObjectOnReturnHandler
+    {
+        void OnReturn();
+    }
+    
+    /// <summary>
+    /// 对象池接口，定义了对象池的基本操作
+    /// </summary>
+    /// <typeparam name="T"></typeparam>
+    public interface IObjectPool<T> : IObjectPool where T : class
+    {
+        /// <summary>
+        /// 从对象池中获取一个对象，若对象池为空则会创建一个新对象
+        /// </summary>
+        /// <returns></returns>
+        T Rent();
+        /// <summary>
+        /// 将对象归还到对象池中
+        /// </summary>
+        /// <param name="obj"></param>
+        void Return(T obj);
+    }
+
+    /// <summary>
+    /// 对象池接口，定义了对象池的基本操作
+    /// </summary>
+    public interface IObjectPool
+    {
+        /// <summary>
+        /// 获取对象池中当前可用对象的数量
+        /// </summary>
+        int Count { get; }
+        /// <summary>
+        /// 预创建指定数量的对象并放入对象池中
+        /// </summary>
+        /// <param name="count"></param>
+        void PreCreate(int count);
+        /// <summary>
+        /// 将对象归还到对象池中
+        /// </summary>
+        /// <param name="obj"></param>
+        void Return(object obj);
+        /// <summary>
+        /// 清空对象池中的所有对象
+        /// </summary>
+        void Clear();
+    }
+
+    /// <summary>
+    /// 支持空闲对象过期的对象池
+    /// </summary>
+    public interface IIdleExpiringObjectPool
+    {
+        /// <summary>
+        /// 计算对象过期时间使用的时钟
+        /// </summary>
+        IClock Clock { get; }
+        /// <summary>
+        /// 池中对象的空闲超时时间，超过该时间未被使用的对象将被视为过期
+        /// </summary>
+        float IdleTimeout { get; }
+        /// <summary>
+        /// 是否开启自动修剪过期对象。
+        /// </summary>
+        bool IsAutoTrimExpired { get; protected internal set;}
+        /// <summary>
+        /// 修剪对象池中已过期的对象，最多销毁指定数量的对象，小于等于0表示不限制
+        /// </summary>
+        /// <param name="maxDestroyCount"></param>
+        int TrimExpired(int maxDestroyCount = 0);
+    }
+}
