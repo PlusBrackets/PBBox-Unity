@@ -12,7 +12,7 @@ namespace PBBox
     /// 可以使用CustomSingletonCreatorAttribute等特性来自定义创建实例。
     /// </summary>
     /// <typeparam name="T">单例类型</typeparam>
-    public abstract class Singleton<T> : ISingleton<T> where T : class, ISingleton, new()
+    public abstract class Singleton<T> : ISingleton<T> where T : Singleton<T>, new()
     {
         public static T Instance => ISingleton<T>.Instance;
         public static T InstanceRaw => ISingleton<T>.InstanceRaw;

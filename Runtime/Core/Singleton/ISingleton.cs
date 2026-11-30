@@ -77,36 +77,36 @@ namespace PBBox
                     Log.Warning($"Singletons has already been initialized!", nameof(ISingleton), Log.PBBoxLoggerName);
                     return;
                 }
+                Log.Info("Register singleton types using reflection", nameof(ISingleton), Log.PBBoxLoggerName);
+#if PB_TEST_LOG || UNITY_EDITOR
+                var test = new System.Diagnostics.Stopwatch();
+                test.Start();
+#endif
+                var assemblyNames = PBBoxSettings.CommonInitReflectAssemblies.Union(PBBoxSettings.InitReflectAssemblies_Singleton);
+                //获得所有继承了ISingleton的具体类
+                var types = typeof(ISingleton).GetAllChildClass(moreDeep: true, containAbstract: false, assemblyNames: assemblyNames);
+
+
+                //获取其中继承了ISingleton<T>且T不等于该type或者相等且T为可实例化的类型，并返回type和T的集合列表
+                var tempMap = GetRegisterMapInTypes(types);
+
+                foreach (var (interfaceType, (instanceType, priority)) in tempMap)
+                {
+                    SetInstanceType(interfaceType, instanceType);
+                }
+
+#if PB_TEST_LOG || UNITY_EDITOR
+                test.Stop();
+                System.Text.StringBuilder logs = new System.Text.StringBuilder();
+                logs.AppendLine($"单例反射绑定完成，耗时:{test.Elapsed.TotalMilliseconds}ms");
+                foreach (var (interfaceType, (instanceType, priority)) in tempMap)
+                {
+                    logs.AppendLine($"{interfaceType.FullName}-->{instanceType.FullName}，优先级：{priority}");
+                }
+                Log.Debug(logs.ToString(), nameof(ISingleton), Log.PBBoxLoggerName);
+#endif
                 s_IsInitialized = true;
             }
-            Log.Info("Register singleton types using reflection", nameof(ISingleton), Log.PBBoxLoggerName);
-#if PB_TEST_LOG || UNITY_EDITOR
-            var test = new System.Diagnostics.Stopwatch();
-            test.Start();
-#endif
-            var assemblyNames = PBBoxSettings.CommonInitReflectAssemblies.Union(PBBoxSettings.InitReflectAssemblies_Singleton);
-            //获得所有继承了ISingleton的具体类
-            var types = typeof(ISingleton).GetAllChildClass(moreDeep: true, containAbstract: false, assemblyNames: assemblyNames);
-
-
-            //获取其中继承了ISingleton<T>且T不等于该type或者相等且T为可实例化的类型，并返回type和T的集合列表
-            var tempMap = GetRegisterMapInTypes(types);
-            
-            foreach (var (interfaceType, (instanceType, priority)) in tempMap)
-            {
-                SetInstanceType(interfaceType, instanceType);
-            }
-
-#if PB_TEST_LOG || UNITY_EDITOR
-            test.Stop();
-            System.Text.StringBuilder logs = new System.Text.StringBuilder();
-            logs.AppendLine($"单例反射绑定完成，耗时:{test.Elapsed.TotalMilliseconds}ms");
-            foreach (var (interfaceType, (instanceType, priority)) in tempMap)
-            {
-                logs.AppendLine($"{interfaceType.FullName}-->{instanceType.FullName}，优先级：{priority}");
-            }
-            Log.Debug(logs.ToString(), nameof(ISingleton), Log.PBBoxLoggerName);
-#endif
         }
 
         private readonly static Type[] _setInstanceTypeParameterType = new Type[] { typeof(Type) };

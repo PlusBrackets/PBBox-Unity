@@ -23,9 +23,9 @@ namespace PBBox
 
     public interface ISingleton<T> : ISingleton where T : class, ISingleton
     {
-        protected static T s_Instance;
+        protected static Lazy<T> s_Instance = new Lazy<T>(CreateInstance);
         protected static Type s_InstanceType;
-        private static readonly object s_Locker = new object();
+        //private static readonly object s_Locker = new object();
 
         public static event Action OnCreateEvent;
         public static event Action OnDestroyEvent;
@@ -33,11 +33,11 @@ namespace PBBox
         /// 获取Instance，若无则创建
         /// </summary>
 
-        public static T Instance => GetInstance();
+        public static T Instance => s_Instance.Value;//GetInstance();
         /// <summary>
         /// 直接访问Instance，不进行HasInstance判定
         /// </summary>
-        public static T InstanceRaw => s_Instance;
+        public static T InstanceRaw => s_Instance.IsValueCreated ? s_Instance.Value : null;
 
         /// <summary>
         /// 获得Instance，若无则创建
@@ -45,11 +45,12 @@ namespace PBBox
         /// <returns></returns>
         public static T GetInstance()
         {
-            if (!HasInstance())
-            {
-                Create();
-            }
-            return Volatile.Read(ref s_Instance);
+            //if (!HasInstance())
+            //{
+            //    Create();
+            //}
+            //return Volatile.Read(ref s_Instance);
+            return s_Instance.Value;
         }
 
         /// <summary>
@@ -71,14 +72,55 @@ namespace PBBox
         /// <returns></returns>
         public static bool HasInstance()
         {
-            var instance = Volatile.Read(ref s_Instance);
-#if UNITY_5_3_OR_NEWER
-            if (instance is UnityEngine.Object uObj)
+            return s_Instance.IsValueCreated;
+            //? 不由这里处理UnityObject的Destroy问题，应保证GameObject的Destroy和单例的生命周期一致
+//            bool hasInstance = s_Instance.IsValueCreated;
+//#if UNITY_5_3_OR_NEWER
+//            if (hasInstance && s_Instance.Value is UnityEngine.Object uObj)
+//            {
+//                return uObj != null;
+//            }
+//#endif
+//            return hasInstance;
+        }
+
+        private static T CreateInstance()
+        {
+            if (!s_IsInitialized)
             {
-                return uObj != null;
+                InitInstanceTypes();
             }
-#endif
-            return instance != null;
+            if (s_InstanceType == null)
+            {
+                s_InstanceType = typeof(T);
+            }
+            T instance;
+            //TODO 添加工厂模式避免AOT中CreateInstance失败以及提高性能和拓展构建方式
+            if (s_InstanceType.IsDefined(typeof(CustomSingletonCreatorAttribute), false))
+            {
+                CustomSingletonCreatorAttribute attribute = Attribute.GetCustomAttribute(s_InstanceType, typeof(CustomSingletonCreatorAttribute), false) as CustomSingletonCreatorAttribute;
+                instance = attribute.CreateInstance<T>(s_InstanceType);
+            }
+            else
+            {
+                if (typeof(T) != s_InstanceType)
+                {
+                    instance = Activator.CreateInstance(s_InstanceType) as T;
+                }
+                else
+                {
+                    instance = Activator.CreateInstance<T>();
+                }
+            }
+            if (instance != null)
+            {
+                if (instance is ISingletonCreateHandler handler)
+                {
+                    handler.OnCreateAsSingleton();
+                }
+                OnCreateEvent?.Invoke();
+            }
+            return instance;
         }
 
         /// <summary>
@@ -86,54 +128,7 @@ namespace PBBox
         /// </summary>
         public static void Create()
         {
-            lock (s_Locker)
-            {
-                if (HasInstance())
-                {
-                    Log.Warning($"Instance already exists. Use Destroy() to remove the existing instance before creating a new one.", nameof(T), Log.PBBoxLoggerName);
-                    return;
-                }
-                if (!s_IsInitialized)
-                {
-                    InitInstanceTypes();
-                }
-                if (s_InstanceType == null)
-                {
-                    s_InstanceType = typeof(T);
-                }
-                s_Instance = null;
-                //TODO 添加工厂模式避免AOT中CreateInstance失败以及提高性能和拓展构建方式
-                /*
-                if (s_Factory != null)
-                {
-                    s_Instance = s_Factory.Invoke(s_InstanceType);
-                }
-                */
-                if (s_InstanceType.IsDefined(typeof(CustomSingletonCreatorAttribute), false))
-                {
-                    CustomSingletonCreatorAttribute attribute = Attribute.GetCustomAttribute(s_InstanceType, typeof(CustomSingletonCreatorAttribute), false) as CustomSingletonCreatorAttribute;
-                    s_Instance = attribute.CreateInstance<T>(s_InstanceType);
-                }
-                else
-                {
-                    if (typeof(T) != s_InstanceType)
-                    {
-                        s_Instance = Activator.CreateInstance(s_InstanceType) as T;
-                    }
-                    else
-                    {
-                        s_Instance = Activator.CreateInstance<T>();
-                    }
-                }
-                if (s_Instance != null)
-                {
-                    if (s_Instance is ISingletonCreateHandler handler)
-                    {
-                        handler.OnCreateAsSingleton();
-                    }
-                    OnCreateEvent?.Invoke();
-                }
-            }
+            var _ = s_Instance.Value;
         }
 
         /// <summary>
@@ -141,22 +136,21 @@ namespace PBBox
         /// </summary>
         public static void Destroy()
         {
-            lock (s_Locker)
+            if (!s_Instance.IsValueCreated)
             {
-                if (HasInstance())
-                {
-                    if (s_Instance is ISingletonDestroyHandler handler)
-                    {
-                        handler.OnDestroyAsSingleton();
-                    }
-                    OnDestroyEvent?.Invoke();
-                    if (s_InstanceType.IsDefined(typeof(CustomSingletonDestroyerAttribute), false))
-                    {
-                        var attribute = Attribute.GetCustomAttribute(s_InstanceType, typeof(CustomSingletonDestroyerAttribute), false) as CustomSingletonDestroyerAttribute;
-                        attribute.DestroyInstance(s_Instance);
-                    }
-                }
-                s_Instance = null;
+                return;
+            }
+            var instance = s_Instance.Value;
+            s_Instance = new Lazy<T>(CreateInstance);
+            if (instance is ISingletonDestroyHandler handler)
+            {
+                handler.OnDestroyAsSingleton();
+            }
+            OnDestroyEvent?.Invoke();
+            if (s_InstanceType.IsDefined(typeof(CustomSingletonDestroyerAttribute), false))
+            {
+                var attribute = Attribute.GetCustomAttribute(s_InstanceType, typeof(CustomSingletonDestroyerAttribute), false) as CustomSingletonDestroyerAttribute;
+                attribute.DestroyInstance(instance);
             }
         }
 
@@ -166,28 +160,20 @@ namespace PBBox
         /// <param name="newInstance"></param>
         public static void SetInstance(T newInstance)
         {
-            lock (s_Locker)
+            if (s_Instance.IsValueCreated)
             {
-                if (newInstance == s_Instance)
-                {
-                    return;
-                }
-                if (HasInstance())
-                {
-                    Destroy();
-                }
-                // 刷新实例类型
-                SetInstanceType(newInstance.GetType());
-                s_Instance = newInstance;
-                if (s_Instance != null)
-                {
-                    if (s_Instance is ISingletonCreateHandler handler)
-                    {
-                        handler.OnCreateAsSingleton();
-                    }
-                    OnCreateEvent?.Invoke();
-                }
+                Destroy();
             }
+            if(newInstance == null)
+            {
+                return;
+            }
+            s_Instance = new Lazy<T>(() => newInstance);
+            if (s_Instance.Value is ISingletonCreateHandler handler)
+            {
+                handler.OnCreateAsSingleton();
+            }
+            OnCreateEvent?.Invoke();
         }
 
         /// <summary>
@@ -205,20 +191,17 @@ namespace PBBox
         /// <param name="type"></param>
         public static bool SetInstanceType(Type type)
         {
-            lock (s_Locker)
+            if (s_InstanceType == type)
             {
-                if (s_InstanceType == type)
-                {
-                    return true;
-                }
-                if (HasInstance())
-                {
-                    Log.Error($"Instance already exists. Use Destroy() to remove the existing instance before setting a new type.", nameof(T), Log.PBBoxLoggerName);
-                    return false;
-                }
-                s_InstanceType = type;
                 return true;
             }
+            if (HasInstance())
+            {
+                Log.Error($"Instance already exists. Use Destroy() to remove the existing instance before setting a new type.", nameof(T), Log.PBBoxLoggerName);
+                return false;
+            }
+            s_InstanceType = type;
+            return true;
         }
     }
 }

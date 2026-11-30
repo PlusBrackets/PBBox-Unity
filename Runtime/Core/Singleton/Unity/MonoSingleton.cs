@@ -20,6 +20,14 @@ namespace PBBox
         public static void Create() => ISingleton<T>.Create();
         public static void Destroy() => ISingleton<T>.Destroy();
         public static void SetInstance(T newInstance) => ISingleton<T>.SetInstance(newInstance);
+
+        protected virtual void OnDestroy()
+        {
+            if(ISingleton<T>.InstanceRaw == this)
+            {
+                ISingleton<T>.Destroy();
+            }
+        }
     }
 }
 #endif
