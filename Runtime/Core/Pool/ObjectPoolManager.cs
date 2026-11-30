@@ -9,15 +9,18 @@ using System.Runtime.CompilerServices;
 
 namespace PBBox.Pool
 {
+    /// <summary>
+    /// 对象池管理器
+    /// </summary>
     public class ObjectPoolManager : IPoolManager, ISingletonDestroyHandler
     {
-        private Lazy<Dictionary<Type, IObjectPool>> _pools = new Lazy<Dictionary<Type, IObjectPool>>(() => new Dictionary<Type, IObjectPool>());
-        private Lazy<Dictionary<object, IObjectPool>> _keyedPools = new Lazy<Dictionary<object, IObjectPool>>(() => new Dictionary<object, IObjectPool>());
+        private Dictionary<Type, IObjectPool> _pools = new Dictionary<Type, IObjectPool>();
+        private Dictionary<object, IObjectPool> _keyedPools = new Dictionary<object, IObjectPool>();
 
 
         public bool RegisterPool<T>(IObjectPool<T> pool) where T : class
         {
-            if (_pools.Value.TryAdd(typeof(T), pool))
+            if (_pools.TryAdd(typeof(T), pool))
             {
                 return true;
             }
@@ -27,7 +30,7 @@ namespace PBBox.Pool
 
         public bool RegisterPool<T>(object key, IObjectPool<T> pool) where T : class
         {
-            if (_keyedPools.Value.TryAdd(key, pool))
+            if (_keyedPools.TryAdd(key, pool))
             {
                 return true;
             }
@@ -37,26 +40,16 @@ namespace PBBox.Pool
 
         public bool UnregisterPool<T>(out IObjectPool<T> pool) where T : class
         {
-            if (!_pools.IsValueCreated)
-            {
-                pool = null;
-                return false;
-            }
-            var result = _pools.Value.Remove(typeof(T), out var removedPool);
+            var result = _pools.Remove(typeof(T), out var removedPool);
             pool = removedPool as IObjectPool<T>;
             return result;
         }
 
         public bool UnregisterPool<T>(object key, out IObjectPool<T> pool) where T : class
         {
-            if (!_keyedPools.IsValueCreated)
-            {
-                pool = null;
-                return false;
-            }
-            var result = _keyedPools.Value.Remove(key, out var removedPool);
+            var result = _keyedPools.Remove(key, out var removedPool);
             pool = removedPool as IObjectPool<T>;
-            if(pool == null)
+            if (result && pool == null)
             {
                 Log.Error($"Unregister pool for key {key} but the pool is of a different type.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
             }
@@ -68,7 +61,7 @@ namespace PBBox.Pool
         public IObjectPool<T> GetPool<T>(Func<IObjectPool<T>> createPoolFunc = null) where T : class
         {
             IObjectPool<T> pool = null;
-            if (_pools.IsValueCreated && _pools.Value.TryGetValue(typeof(T), out var existingPool))
+            if (_pools.TryGetValue(typeof(T), out var existingPool))
             {
                 pool = existingPool as IObjectPool<T>;
                 return pool;
@@ -92,7 +85,7 @@ namespace PBBox.Pool
         public IObjectPool<T> GetPool<T>(object key, Func<IObjectPool<T>> createPoolFunc = null) where T : class
         {
             IObjectPool<T> pool = null;
-            if (_keyedPools.IsValueCreated && _keyedPools.Value.TryGetValue(key, out var existingPool))
+            if (_keyedPools.TryGetValue(key, out var existingPool))
             {
                 if (existingPool is IObjectPool<T> typedPool)
                 {
@@ -155,50 +148,38 @@ namespace PBBox.Pool
 
         public void ResetAllPools()
         {
-            if (_pools.IsValueCreated)
+            foreach (var pool in _pools.Values)
             {
-                foreach (var pool in _pools.Value.Values)
-                {
-                    pool.Clear();
-                }
+                pool.Clear();
             }
-            if (_keyedPools.IsValueCreated)
+            foreach (var pool in _keyedPools.Values)
             {
-                foreach (var pool in _keyedPools.Value.Values)
-                {
-                    pool.Clear();
-                }
+                pool.Clear();
             }
         }
 
         void ISingletonDestroyHandler.OnDestroyAsSingleton()
         {
-            if (_pools.IsValueCreated)
+            foreach (var pool in _pools.Values)
             {
-                foreach (var pool in _pools.Value.Values)
+                if (pool is IDisposable disposable)
                 {
-                    if (pool is IDisposable disposable)
-                    {
-                        disposable.Dispose();
-                    }
-                    else
-                    {
-                        pool.Clear();
-                    }
+                    disposable.Dispose();
+                }
+                else
+                {
+                    pool.Clear();
                 }
             }
-            if (_keyedPools.IsValueCreated)
+            foreach (var pool in _keyedPools.Values)
             {
-                foreach (var pool in _keyedPools.Value.Values)
+                if (pool is IDisposable disposable)
                 {
-                    if (pool is IDisposable disposable)
-                    {
-                        disposable.Dispose();
-                    }
-                    else
-                    {
-                        pool.Clear();
-                    }
+                    disposable.Dispose();
+                }
+                else
+                {
+                    pool.Clear();
                 }
             }
             _pools = null;

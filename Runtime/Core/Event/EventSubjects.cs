@@ -56,14 +56,14 @@ namespace PBBox
         /// <typeparam name="T"></typeparam>
         /// <param name="handler"></param>
         /// <param name="order">订阅的优先级顺序，需要与订阅时保持一致</param>
-        public void Unsubscribe<T>(Action<T> handler, int order = 0) => SubscribeInternal(handler, order);
+        public void Unsubscribe<T>(Action<T> handler, int order = 0) => UnsubscribeInternal(handler, order);
         /// <summary>
         /// 取消订阅带参数事件，一般用于大型结构体参数，避免值类型的拷贝开销
         /// </summary>
         /// <typeparam name="T"></typeparam>
         /// <param name="handler"></param>
         /// <param name="order">订阅的优先级顺序，需要与订阅时保持一致</param>
-        public void Unsubscribe<T>(ActionIn<T> handler, int order = 0) => SubscribeInternal(handler, order);
+        public void Unsubscribe<T>(ActionIn<T> handler, int order = 0) => UnsubscribeInternal(handler, order);
 
         EventSubscription IEventSubject.Subscribe(Delegate handler, int order) => SubscribeInternal(handler, order);
         void IEventSubject.Unsubscribe(Delegate handler, int order) => UnsubscribeInternal(handler, order);
@@ -76,7 +76,6 @@ namespace PBBox
             }
             foreach (var kvp in _handlersCollection)
             {
-                _handlersCollection.SetIterating(true, kvp.Key);
                 var rawHandlers = kvp.Value.RawItems;
                 var rawHandlerCount = rawHandlers.Count;
                 for (int j = 0; j < rawHandlerCount; j++)
@@ -107,8 +106,6 @@ namespace PBBox
                     }
                 }
             }
-            _handlersCollection.SetIterating(false, 0);
-            _handlersCollection.ApplyPendingOperations();
         }
 
         public void Publish<T>(in T eventData)
@@ -119,7 +116,6 @@ namespace PBBox
             }
             foreach (var kvp in _handlersCollection)
             {
-                _handlersCollection.SetIterating(true, kvp.Key);
                 var rawHandlers = kvp.Value.RawItems;
                 var rawHandlerCount = rawHandlers.Count;
                 for (int j = 0; j < rawHandlerCount; j++)
@@ -150,8 +146,6 @@ namespace PBBox
                     }
                 }
             }
-            _handlersCollection.SetIterating(false, 0);
-            _handlersCollection.ApplyPendingOperations();
         }
 
         public void Publish()
@@ -162,7 +156,6 @@ namespace PBBox
             }
             foreach (var kvp in _handlersCollection)
             {
-                _handlersCollection.SetIterating(true, kvp.Key);
                 var rawHandlers = kvp.Value.RawItems;
                 var rawHandlerCount = rawHandlers.Count;
                 for (int j = 0; j < rawHandlerCount; j++)
@@ -185,8 +178,6 @@ namespace PBBox
                     }
                 }
             }
-            _handlersCollection.SetIterating(false, 0);
-            _handlersCollection.ApplyPendingOperations();
         }
 
     }
@@ -222,7 +213,6 @@ namespace PBBox
             }
             foreach (var kvp in _handlersCollection)
             {
-                _handlersCollection.SetIterating(true, kvp.Key);
                 var rawHandlers = kvp.Value.RawItems;
                 var rawHandlerCount = rawHandlers.Count;
                 for (int j = 0; j < rawHandlerCount; j++)
@@ -253,8 +243,6 @@ namespace PBBox
                     }
                 }
             }
-            _handlersCollection.SetIterating(false, 0);
-            _handlersCollection.ApplyPendingOperations();
         }
 
         public void Publish(in TEvent eventData)
@@ -265,7 +253,6 @@ namespace PBBox
             }
             foreach (var kvp in _handlersCollection)
             {
-                _handlersCollection.SetIterating(true, kvp.Key);
                 var rawHandlers = kvp.Value.RawItems;
                 var rawHandlerCount = rawHandlers.Count;
                 for (int j = 0; j < rawHandlerCount; j++)
@@ -296,8 +283,6 @@ namespace PBBox
                     }
                 }
             }
-            _handlersCollection.SetIterating(false, 0);
-            _handlersCollection.ApplyPendingOperations();
         }
     }
 }

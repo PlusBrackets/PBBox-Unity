@@ -14,8 +14,9 @@ namespace PBBox.Collections
 {
     /// <summary>
     /// <para>有序的索引列表集合</para>
-    /// <para>对遍历时操作进行了延迟处理优化，不在遍历中的List不受影响，会改变集合本身(新建list或removelist)的除外</para>
-    /// <para>需要在遍历前后调用相应方法确保操作正常，或使用ForEach(handle)方法进行遍历</para>
+    /// <para>遍历期间的添加、移除和清空操作会延迟到最外层遍历结束后按顺序应用。</para>
+    /// <para>Count和Contains反映已提交的集合；不要直接修改遍历得到的桶或原始列表。</para>
+    /// <para>手动使用枚举器时必须调用Dispose，以便结束遍历并应用待处理操作。</para>
     /// </summary>
     /// <typeparam name="T"></typeparam>
     public class SortedIndexedList<T> : IEnumerable<KeyValuePair<int, IndexedList<T>>>, IEnumerable where T : Delegate
@@ -34,9 +35,8 @@ namespace PBBox.Collections
         public bool KeepInBucketItemOrderly => _keepInBucketItemOrderly;
 
         public int Count { get; private set; }
-        // 是否正在遍历集合，用于延迟处理对集合的修改
-        private bool _isIterating = false;
-        private int _currentIteratingOrder;
+        private int _iterationDepth;
+        private bool _legacyIteration;
         private List<AddRemoveOperation> _pendingOperations;
 
         public SortedIndexedList()
@@ -85,31 +85,46 @@ namespace PBBox.Collections
             return result;
         }
 
-        /// <summary>
-        /// 设置当前集合的正在被遍历的状态，处于遍历状态时对集合的修改会被延迟处理
-        /// </summary>
-        /// <param name="iterating"></param>
-        /// <param name="order"></param>
-        public void SetIterating(bool iterating, int order)
-        {
-            _isIterating = iterating;
-            _currentIteratingOrder = order;
-        }
+        ///// <summary>
+        ///// 兼容旧的手动遍历标记。集合枚举器现在会自动管理遍历状态。
+        ///// </summary>
+        ///// <param name="iterating"></param>
+        ///// <param name="order"></param>
+        //[MethodImpl(MethodImplOptions.AggressiveInlining)]
+        //[Obsolete("Iteration is tracked automatically by the enumerator. Dispose the enumerator after use.")]
+        //public void SetIterating(bool iterating, int order)
+        //{
+        //    if (iterating && _iterationDepth == 0)
+        //    {
+        //        _legacyIteration = true;
+        //        _iterationDepth++;
+        //    }
+        //    else if (!iterating && _legacyIteration)
+        //    {
+        //        _legacyIteration = false;
+        //        EndIteration();
+        //    }
+        //}
 
         /// <summary>
         /// 应用所有待处理的添加和移除操作
         /// </summary>
-        public void ApplyPendingOperations()
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void ApplyPendingOperations()
         {
             if (_pendingOperations == null) return;
-            if (_isIterating)
+            if (_iterationDepth > 0)
             {
                 Log.Error("Cannot apply pending operations while iterating.", nameof(SortedIndexedList<T>), Log.PBBoxLoggerName);
                 return;
             }
             foreach (var op in _pendingOperations)
             {
-                if (op.IsAdd)
+                if (op.IsClear)
+                {
+                    Clear();
+                }
+                else if (op.IsAdd)
                 {
                     TryAdd(op.Handler, op.Order);
                 }
@@ -121,32 +136,30 @@ namespace PBBox.Collections
             _pendingOperations.Clear();
         }
 
-        /// <summary>
-        /// <para>遍历当前集合中的所有桶，并对每个桶的原始IndexedList项目列表执行指定的操作</para>
-        /// <para>在遍历过程中，对集合的修改会被延迟处理，直到遍历结束后应用</para>
-        /// <para>根据列表是否保持有序的设置，传入的List<T>中的项目可能为null(已被移除但仍占据位置)</para>
-        /// </summary>
-        /// <param name="handle"></param>
-        public void ForEach(Action<List<T>> handle)
-        {
-            foreach (var kvp in _orderedBuckets)
-            {
-                SetIterating(true, kvp.Key);
-                handle(kvp.Value.RawItems);
-            }
-            SetIterating(false, 0);
-            ApplyPendingOperations();
-        }
+        ///// <summary>
+        ///// <para>遍历当前集合中的所有桶，并对每个桶的原始IndexedList项目列表执行指定的操作</para>
+        ///// <para>在遍历过程中，对集合的修改会被延迟处理，直到遍历结束后应用</para>
+        ///// <para>传入的列表只可读取，其中的项目可能为null（已被移除但仍占据位置）</para>
+        ///// </summary>
+        ///// <param name="handle"></param>
+        //[MethodImpl(MethodImplOptions.AggressiveInlining)]
+        //public void ForEach(Action<List<T>> handle)
+        //{
+        //    foreach (var kvp in this)
+        //    {
+        //        handle(kvp.Value.RawItems);
+        //    }
+        //}
 
         /// <summary>
         /// 遍历当前集合中的所有有效项
         /// </summary>
         /// <param name="handle"></param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void ForEach(Action<T> handle)
         {
-            foreach (var kvp in _orderedBuckets)
+            foreach (var kvp in this)
             {
-                SetIterating(true, kvp.Key);
                 var rawItems = kvp.Value.RawItems;
                 var count = rawItems.Count;
                 for (int i = 0; i < count; i++)
@@ -158,8 +171,6 @@ namespace PBBox.Collections
                     }
                 }
             }
-            SetIterating(false, 0);
-            ApplyPendingOperations();
         }
 
         private bool TryQueueAddOperation(T handler, int order, IndexedList<T> list)
@@ -169,10 +180,10 @@ namespace PBBox.Collections
             {
                 _pendingOperations = new List<AddRemoveOperation>();
             }
-            int existingIndex = FindLastPendingOperation(null, handler, order);
+            int existingIndex = FindLastPendingOperation(handler, order, out bool cleared);
             if (existingIndex < 0)
             {
-                if (list != null && list.Contains(handler))
+                if (!cleared && list != null && list.Contains(handler))
                 {
                     //此前没有同类的待处理操作，但列表中已经存在该处理器，不能重复添加
                     result = false;
@@ -203,7 +214,6 @@ namespace PBBox.Collections
             return result;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private bool TryQueueRemoveOperation(T handler, int order, IndexedList<T> list)
         {
             bool result = true;
@@ -211,10 +221,10 @@ namespace PBBox.Collections
             {
                 _pendingOperations = new List<AddRemoveOperation>();
             }
-            int existingIndex = FindLastPendingOperation(null, handler, order);
+            int existingIndex = FindLastPendingOperation(handler, order, out bool cleared);
             if (existingIndex < 0)
             {
-                if (list != null && list.Contains(handler))
+                if (!cleared && list != null && list.Contains(handler))
                 {
                     //此前没有同类的待处理操作，但列表中存在该处理器，可以移除
                     _pendingOperations.Add(new AddRemoveOperation(false, handler, order));
@@ -246,19 +256,35 @@ namespace PBBox.Collections
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private int FindLastPendingOperation(bool? isAdd, T handler, int order)
+        private int FindLastPendingOperation(T handler, int order, out bool cleared)
         {
-            return _pendingOperations.FindLastIndex(op => (!isAdd.HasValue || op.IsAdd == isAdd) && EqualityComparer<T>.Default.Equals(op.Handler, handler) && op.Order == order);
+            cleared = false;
+            for (int i = _pendingOperations.Count - 1; i >= 0; i--)
+            {
+                var op = _pendingOperations[i];
+                if (op.IsClear)
+                {
+                    cleared = true;
+                    break;
+                }
+                if (op.Order == order && EqualityComparer<T>.Default.Equals(op.Handler, handler))
+                {
+                    return i;
+                }
+            }
+            return -1;
         }
 
         public bool TryAdd(T handler, int order = 0)
         {
+            if (handler == null) return false;
+            if (_iterationDepth > 0)
+            {
+                _orderedBuckets.TryGetValue(order, out var existingList);
+                return TryQueueAddOperation(handler, order, existingList);
+            }
             if (!_orderedBuckets.TryGetValue(order, out var list))
             {
-                if (_isIterating)
-                {
-                    return TryQueueAddOperation(handler, order, list);
-                }
                 if (_inBucketListCapacity.HasValue)
                 {
                     list = new IndexedList<T>(_keepInBucketItemOrderly, _inBucketListCapacity.Value);
@@ -268,10 +294,6 @@ namespace PBBox.Collections
                     list = new IndexedList<T>(_keepInBucketItemOrderly);
                 }
                 _orderedBuckets.Add(order, list);
-            }
-            if (_isIterating && order == _currentIteratingOrder)
-            {
-                return TryQueueAddOperation(handler, order, list);
             }
             if (list.TryAdd(handler))
             {
@@ -283,12 +305,14 @@ namespace PBBox.Collections
 
         public bool TryRemove(T handler, int order = 0)
         {
+            if (handler == null) return false;
+            if (_iterationDepth > 0)
+            {
+                _orderedBuckets.TryGetValue(order, out var existingList);
+                return TryQueueRemoveOperation(handler, order, existingList);
+            }
             if (_orderedBuckets.TryGetValue(order, out var list))
             {
-                if (_isIterating && order == _currentIteratingOrder)
-                {
-                    return TryQueueRemoveOperation(handler, order, list);
-                }
                 if (list.TryRemove(handler))
                 {
                     if (list.Count == 0 && _orderedBuckets.Count > MaxCachedSubscriptionsBucket)
@@ -313,14 +337,23 @@ namespace PBBox.Collections
 
         public void Clear()
         {
+            if (_iterationDepth > 0)
+            {
+                if (_pendingOperations == null)
+                {
+                    _pendingOperations = new List<AddRemoveOperation>();
+                }
+                _pendingOperations.Add(new AddRemoveOperation { IsClear = true });
+                return;
+            }
             _orderedBuckets.Clear();
             Count = 0;
-            _pendingOperations.Clear();
         }
 
-        public SortedDictionary<int, IndexedList<T>>.Enumerator GetEnumerator()
+        public Enumerator GetEnumerator()
         {
-            return _orderedBuckets.GetEnumerator();
+            _iterationDepth++;
+            return new Enumerator(this);
         }
 
         IEnumerator IEnumerable.GetEnumerator()
@@ -333,17 +366,58 @@ namespace PBBox.Collections
             return GetEnumerator();
         }
 
-        // 等待处理的添加或移除操作
+        private void EndIteration()
+        {
+            if (--_iterationDepth == 0)
+            {
+                ApplyPendingOperations();
+            }
+        }
+
+        public struct Enumerator : IEnumerator<KeyValuePair<int, IndexedList<T>>>
+        {
+            private SortedIndexedList<T> _owner;
+            private SortedDictionary<int, IndexedList<T>>.Enumerator _enumerator;
+
+            internal Enumerator(SortedIndexedList<T> owner)
+            {
+                _owner = owner;
+                _enumerator = owner._orderedBuckets.GetEnumerator();
+            }
+
+            public KeyValuePair<int, IndexedList<T>> Current => _enumerator.Current;
+            object IEnumerator.Current => Current;
+            public bool MoveNext() => _enumerator.MoveNext();
+            public void Reset()
+            {
+                IEnumerator enumerator = _enumerator;
+                enumerator.Reset();
+                _enumerator = (SortedDictionary<int, IndexedList<T>>.Enumerator)enumerator;
+            }
+
+            public void Dispose()
+            {
+                if (_owner == null) return;
+                _enumerator.Dispose();
+                var owner = _owner;
+                _owner = null;
+                owner.EndIteration();
+            }
+        }
+
+        // 等待处理的添加、移除或清空操作
         [StructLayout(LayoutKind.Auto)]
         private struct AddRemoveOperation
         {
             public bool IsAdd;
+            public bool IsClear;
             public T Handler;
             public int Order;
 
             public AddRemoveOperation(bool isAdd, T handler, int order)
             {
                 IsAdd = isAdd;
+                IsClear = false;
                 Handler = handler;
                 Order = order;
             }

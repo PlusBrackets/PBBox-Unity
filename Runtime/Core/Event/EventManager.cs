@@ -16,14 +16,12 @@ namespace PBBox.Event
     [SingletonPriority(-1)]
     public sealed partial class EventManager : IEventManager, IEventSubjectManager, ISingletonCreateHandler, ISingletonDestroyHandler
     {
-        private Lazy<Dictionary<Type, TypedSubjectContainer>> _typedSubjects = new Lazy<Dictionary<Type, TypedSubjectContainer>>(() => new Dictionary<Type, TypedSubjectContainer>());
-        private Lazy<Dictionary<int, IdSubjectContainer>> _idSubjects = new Lazy<Dictionary<int, IdSubjectContainer>>(() => new Dictionary<int, IdSubjectContainer>());
+        private Dictionary<Type, TypedSubjectContainer> _typedSubjects = new Dictionary<Type, TypedSubjectContainer>();
+        private Dictionary<int, IdSubjectContainer> _idSubjects = new Dictionary<int, IdSubjectContainer>();
 
         private EventSubscription _updateFrameSubscription;
         private List<PendingEventBase> _pendingEvents;
         private List<PendingEventBase> _pendingEventsTemp;
-
-        internal EventManager() { }
 
         void ISingletonCreateHandler.OnCreateAsSingleton()
         {
@@ -73,20 +71,20 @@ namespace PBBox.Event
         public IEventSubject GetOrCreateSubject<TEvent>(bool isLater = false) where TEvent : IEvent
         {
             var type = typeof(TEvent);
-            if (!_typedSubjects.Value.TryGetValue(type, out var container))
+            if (!_typedSubjects.TryGetValue(type, out var container))
             {
                 container = new TypedSubjectContainer();
-                _typedSubjects.Value[type] = container;
+                _typedSubjects[type] = container;
             }
             return container.GetOrCreateSubject<TEvent>(isLater);
         }
 
         public IEventSubject GetOrCreateSubject(int eventId, bool isLater = false)
         {
-            if (!_idSubjects.Value.TryGetValue(eventId, out var container))
+            if (!_idSubjects.TryGetValue(eventId, out var container))
             {
                 container = new IdSubjectContainer();
-                _idSubjects.Value[eventId] = container;
+                _idSubjects[eventId] = container;
             }
             return container.GetOrCreateSubject(isLater);
         }
@@ -94,7 +92,7 @@ namespace PBBox.Event
         public IEventSubject GetSubject<TEvent>(bool isLater = false) where TEvent : IEvent
         {
             var type = typeof(TEvent);
-            if (_typedSubjects.IsValueCreated && _typedSubjects.Value.TryGetValue(type, out var container))
+            if (_typedSubjects.TryGetValue(type, out var container))
             {
                 return isLater ? container.DefaultSubjectLater : container.DefaultSubject;
             }
@@ -103,7 +101,7 @@ namespace PBBox.Event
 
         public IEventSubject GetSubject(int eventId, bool isLater = false)
         {
-            if (_idSubjects.IsValueCreated && _idSubjects.Value.TryGetValue(eventId, out var container))
+            if (_idSubjects.TryGetValue(eventId, out var container))
             {
                 return isLater ? container.SubjectLater : container.Subject;
             }
@@ -128,7 +126,7 @@ namespace PBBox.Event
         public void Publish<TEvent>(TEvent eventData, Action<TEvent> afterPublish = null) where TEvent : IEvent
         {
             var type = typeof(TEvent);
-            if (!_typedSubjects.Value.TryGetValue(type, out var container))
+            if (!_typedSubjects.TryGetValue(type, out var container))
             {
                 return;
             }
@@ -163,7 +161,7 @@ namespace PBBox.Event
         public void Publish<TEvent>(in TEvent eventData, Action<TEvent> afterPublish = null) where TEvent : struct, IEvent
         {
             var type = typeof(TEvent);
-            if (!_typedSubjects.Value.TryGetValue(type, out var container))
+            if (!_typedSubjects.TryGetValue(type, out var container))
             {
                 return;
             }
@@ -196,7 +194,7 @@ namespace PBBox.Event
 
         public void Publish<TData>(int eventId, TData eventData, Action<TData> afterPublish = null)
         {
-            if (!_idSubjects.Value.TryGetValue(eventId, out var container))
+            if (!_idSubjects.TryGetValue(eventId, out var container))
             {
                 return;
             }
@@ -214,7 +212,7 @@ namespace PBBox.Event
 
         public void Publish<TData>(int eventId, in TData eventData, Action<TData> afterPublish = null) where TData : struct
         {
-            if (!_idSubjects.Value.TryGetValue(eventId, out var container))
+            if (!_idSubjects.TryGetValue(eventId, out var container))
             {
                 return;
             }
@@ -232,7 +230,7 @@ namespace PBBox.Event
 
         public void Publish(int eventId, Action afterPublish = null)
         {
-            if (!_idSubjects.Value.TryGetValue(eventId, out var container))
+            if (!_idSubjects.TryGetValue(eventId, out var container))
             {
                 return;
             }

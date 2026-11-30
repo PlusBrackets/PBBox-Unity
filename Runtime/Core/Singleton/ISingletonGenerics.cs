@@ -86,10 +86,7 @@ namespace PBBox
 
         private static T CreateInstance()
         {
-            if (!s_IsInitialized)
-            {
-                InitInstanceTypes();
-            }
+            TryInitInstanceTypes();
             if (s_InstanceType == null)
             {
                 s_InstanceType = typeof(T);

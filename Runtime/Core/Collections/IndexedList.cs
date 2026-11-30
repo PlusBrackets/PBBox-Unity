@@ -82,7 +82,6 @@ namespace PBBox.Collections
         /// <summary>
         /// 压缩列表，移除已删除的元素并更新索引映射
         /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Compact()
         {
             if (_indexMap == null || _items.Count == 0)
@@ -281,13 +280,14 @@ namespace PBBox.Collections
                 _items = null;
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public bool MoveNext()
             {
                 if (_curIndex < _count)
                 {
                     _curValue = _items[_curIndex];
                     _curIndex++;
-                    if(_curValue == null)
+                    if (_curValue == null)
                     {
                         return MoveNext();
                     }
@@ -296,9 +296,9 @@ namespace PBBox.Collections
                 return false;
                 //_curValue = NextVaildIitem();
                 //return _curValue != null;
-                
-            }
 
+            }
+            
             public void Reset()
             {
                 _curIndex = 0;

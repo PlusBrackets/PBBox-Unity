@@ -25,7 +25,7 @@ namespace PBBox
         [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void TryAutoInstanceTypes()
         {
-            InitInstanceTypes();
+            TryInitInstanceTypes();
         }
 #endif
 
@@ -67,14 +67,13 @@ namespace PBBox
             }
             return tempMap;
         }
-
-        protected static void InitInstanceTypes()
+        
+        protected static void TryInitInstanceTypes()
         {
             lock (s_Locker_Init)
             {
                 if (s_IsInitialized)
                 {
-                    Log.Warning($"Singletons has already been initialized!", nameof(ISingleton), Log.PBBoxLoggerName);
                     return;
                 }
                 Log.Info("Register singleton types using reflection", nameof(ISingleton), Log.PBBoxLoggerName);
@@ -150,12 +149,12 @@ namespace PBBox
             lock (s_Locker_Init)
             {
                 s_IsInitialized = false;
+                TryInitInstanceTypes();
             }
-            InitInstanceTypes();
         }
 
         /// <summary>
-        /// 标记已经初始化完成
+        /// 标记已经初始化完成。调用前须完成所有类型注册，且不得与单例访问并发。
         /// </summary>
         public static void MarkInitialized()
         {
