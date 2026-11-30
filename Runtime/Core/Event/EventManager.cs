@@ -14,7 +14,7 @@ namespace PBBox.Event
     /// <para>有较好且稳定的订阅和取消订阅性能，发布遍历性能比多播委托稍慢(10000+事件时为多播委托的2倍左右)</para>
     /// </summary>
     [SingletonPriority(-1)]
-    public sealed partial class EventManager : IEventManager, IEventSubjectManager, ISingletonLifecycle
+    public sealed partial class EventManager : IEventManager, IEventSubjectManager, ISingletonCreateHandler, ISingletonDestroyHandler
     {
         private Lazy<Dictionary<Type, TypedSubjectContainer>> _typedSubjects = new Lazy<Dictionary<Type, TypedSubjectContainer>>(() => new Dictionary<Type, TypedSubjectContainer>());
         private Lazy<Dictionary<int, IdSubjectContainer>> _idSubjects = new Lazy<Dictionary<int, IdSubjectContainer>>(() => new Dictionary<int, IdSubjectContainer>());
@@ -25,7 +25,7 @@ namespace PBBox.Event
 
         internal EventManager() { }
 
-        public void OnCreateAsSingleton()
+        void ISingletonCreateHandler.OnCreateAsSingleton()
         {
 #if UNITY_5_3_OR_NEWER
             _updateFrameSubscription = PBEvents.OnLateUpdate.Subscribe(Update, 100);
@@ -34,9 +34,15 @@ namespace PBBox.Event
 #endif
         }
 
-        public void OnDestroyAsSingleton()
+        void ISingletonDestroyHandler.OnDestroyAsSingleton()
         {
             _updateFrameSubscription.Dispose();
+            _pendingEvents?.Clear();
+            _pendingEventsTemp?.Clear();
+            _pendingEvents = null;
+            _pendingEventsTemp = null;
+            _typedSubjects = null;
+            _idSubjects = null;
         }
 
         private void Update(in FrameUpdateEvent ev)

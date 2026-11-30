@@ -97,6 +97,11 @@ namespace PBBox.AssetManagement
         {
             return base.IsAssetVaild() && IsAssetVaildUnity();
         }
+
+        protected override void OnDispose()
+        {
+            UnloadImpl();
+        }
     }
 }
 #endif

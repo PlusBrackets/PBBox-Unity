@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace PBBox.AssetManagement
 {
     [SingletonPriority(-1)]
-    internal sealed partial class AssetManager : IAssetManager, ISingletonLifecycle
+    internal sealed partial class AssetManager : IAssetManager, ISingletonCreateHandler, ISingletonDestroyHandler
     {
         // 当前资源管理器的卸载策略
         public AssetUnloadStrategy UnloadStrategy { get; private set; }
@@ -27,8 +27,7 @@ namespace PBBox.AssetManagement
         private long _lastUnloadUpdateTimeMs = 0;
         private EventSubscription _updateSubscription;
 
-
-        public void OnCreateAsSingleton()
+        void ISingletonCreateHandler.OnCreateAsSingleton()
         {
             // 预热加载器类型Map，确保在第一次使用时不会有性能损耗
             //WarmupLoaderTypeMap();
@@ -42,9 +41,20 @@ namespace PBBox.AssetManagement
 #endif
         }
 
-        public void OnDestroyAsSingleton()
+        void ISingletonDestroyHandler.OnDestroyAsSingleton()
         {
             _updateSubscription.Dispose();
+            // Unload all
+            _pendingUnloadList.Clear();
+            _removePendingUnloadList.Clear();
+            _pendingUnloadList = null;
+            _removePendingUnloadList = null;
+            foreach (var container in _loaderContainers)
+            {
+                container.Dispose();
+            }
+            _loaderContainers.Clear();
+            _loaderContainers = null;
         }
 
         partial void RegisterDefaultUnloadStrategy();

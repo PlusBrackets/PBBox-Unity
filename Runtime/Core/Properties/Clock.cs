@@ -83,10 +83,10 @@ namespace PBBox.Properties
     /// <summary>
     /// 基于系统时间的时钟实例，返回当前的UTC时间。
     /// </summary>
-    internal sealed class SystemClock : IClock
+    internal sealed class DateTimeClock : IClock
     {
         public double Now => DateTime.UtcNow.Subtract(DateTime.UnixEpoch).TotalSeconds;
 
-        internal SystemClock() { }
+        internal DateTimeClock() { }
     }
 }

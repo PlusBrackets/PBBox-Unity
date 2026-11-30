@@ -4,9 +4,6 @@
  *@author: PlusBrackets
  --------------------------------------------------------*/
 using PBBox.Event;
-#if UNITY_5_3_OR_NEWER
-using Unity.Scripting.LifecycleManagement;
-#endif
 
 namespace PBBox
 {
@@ -15,13 +12,7 @@ namespace PBBox
     /// </summary>
     public static partial class PBEvents
     {
-#if UNITY_5_3_OR_NEWER
-        [AutoStaticsCleanup]
-#endif
         internal static EventSubject<FrameUpdateEvent> FrameUpdateSubject { get; private set; } = null;
-#if UNITY_5_3_OR_NEWER
-        [AutoStaticsCleanup]
-#endif
         internal static EventSubject ApplicationQuitSubject { get; private set; } = null;
 
         /// <summary>

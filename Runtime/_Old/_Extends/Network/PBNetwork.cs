@@ -13,7 +13,7 @@ namespace PBBox.Network
 {
     [MonoSingletonCreator]
     [MonoSingletonDestroyer]
-    public class PBNetwork : MonoSingleton<PBNetwork>, ISingletonLifecycle
+    public class PBNetwork : MonoSingleton<PBNetwork>, ISingletonCreateHandler
     {
 
 
@@ -303,7 +303,7 @@ namespace PBBox.Network
         //    m_ListRequestSending = new List<long>();
         //}
 
-        void ISingletonLifecycle.OnCreateAsSingleton()
+        void ISingletonCreateHandler.OnCreateAsSingleton()
         {
             m_DictRequestInfo = new Dictionary<long, RequestInfo>();
             m_ListRequestWaiting = new List<long>();
@@ -413,16 +413,6 @@ namespace PBBox.Network
             }
             //完成请求后移除Request 
             m_DictRequestInfo.Remove(requestInfoID);
-        }
-
-        public void OnCreateAsSingleton()
-        {
-            throw new NotImplementedException();
-        }
-
-        public void OnDestroyAsSingleton()
-        {
-            throw new NotImplementedException();
         }
     }
 }

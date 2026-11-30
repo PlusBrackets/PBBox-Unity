@@ -9,12 +9,10 @@ using Unity.Scripting.LifecycleManagement;
 
 namespace PBBox
 {
+    [AutoStaticsCleanup]
     public static partial class PBEvents
     {
-        [AutoStaticsCleanup]
         internal static EventSubject<FrameUpdateEvent> LateUpdateSubject { get; private set; } = null;
-
-        [AutoStaticsCleanup]
         internal static EventSubject<FrameUpdateEvent> FixedUpdateSubject { get; private set; } = null;
         
         /// <summary>

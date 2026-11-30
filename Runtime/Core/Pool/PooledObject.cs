@@ -35,10 +35,36 @@ namespace PBBox
     public static partial class PBExtensions
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static PooledObject Rent<T>(this IObjectPool<T> pool, out T obj) where T: class
+        public static PooledObject Rent<T>(this IObjectPool<T> pool, out T obj) where T : class
         {
             obj = pool.Rent();
             return new PooledObject(obj, pool);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static PooledObject Rent<T>(this IPoolManager manager, out T obj, Func<IObjectPool<T>> createPoolFunc = null) where T : class
+        {
+            var pool = manager.GetPool<T>(createPoolFunc);
+            if (pool != null)
+            {
+                obj = pool.Rent();
+                return new PooledObject(obj, pool);
+            }
+            obj = null;
+            return default;
+        }
+        
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static PooledObject Rent<T>(this IPoolManager manager, object key, out T obj, Func<IObjectPool<T>> createPoolFunc = null) where T : class
+        {
+            var pool = manager.GetPool<T>(key, createPoolFunc);
+            if (pool != null)
+            {
+                obj = pool.Rent();
+                return new PooledObject(obj, pool);
+            }
+            obj = null;
+            return default;
         }
     }
 }

@@ -79,14 +79,15 @@ namespace PBBox.Pool
         /// 池中对象的空闲超时时间，超过该时间未被使用的对象将被视为过期
         /// </summary>
         float IdleTimeout { get; }
+        int TrimMaxDestroyCount { get; }
         /// <summary>
         /// 是否开启自动修剪过期对象。
         /// </summary>
-        bool IsAutoTrimExpired { get; protected internal set;}
+        bool IsRegisterAutoTrimExpired { get; protected internal set; }
         /// <summary>
         /// 修剪对象池中已过期的对象，最多销毁指定数量的对象，小于等于0表示不限制
         /// </summary>
         /// <param name="maxDestroyCount"></param>
-        int TrimExpired(int maxDestroyCount = 0);
+        int TrimExpired(int maxDestroyCount = int.MaxValue);
     }
 }

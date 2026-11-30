@@ -74,11 +74,28 @@ namespace PBBox.AssetManagement
             return container.GetOrCreateLoader(key);
         }
 
-        private class Container
+        private class Container:IDisposable
         {
             public int LoaderTypeId { get; set; }
             public Dictionary<string, IAssetLoader> Loaders { get; } = new Dictionary<string, IAssetLoader>();
             public Func<string, IAssetLoader> LoaderFactory { get; set; } = null;
+
+            public void Dispose()
+            {
+                foreach (var loader in Loaders.Values)
+                {
+                    if (loader is IDisposable disposableLoader)
+                    {
+                        disposableLoader.Dispose();
+                    }
+                    else
+                    {
+                        loader.TryUnloadAsset();
+                    }
+                }
+                Loaders.Clear();
+                LoaderFactory = null;
+            }
 
             public IAssetLoader GetOrCreateLoader(string key)
             {

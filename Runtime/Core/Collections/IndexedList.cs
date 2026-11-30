@@ -89,7 +89,7 @@ namespace PBBox.Collections
             {
                 return;
             }
-            int newIndex = 0;
+            int newIndex = 0;// 新的有效元素索引(空位索引)
             var count = _items.Count;
             for (int i = 0; i < count; i++)
             {

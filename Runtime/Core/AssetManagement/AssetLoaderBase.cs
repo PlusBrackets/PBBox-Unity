@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace PBBox.AssetManagement
 {
-    public abstract partial class AssetLoaderBase : IAssetLoader
+    public abstract partial class AssetLoaderBase : IAssetLoader, IDisposable
     {
         public string Key { get; protected set; } = null;
         public int ReferenceCount { get; protected set; } = 0;
@@ -20,6 +20,7 @@ namespace PBBox.AssetManagement
         protected Task _loadingTask = null;
         protected abstract string LogTag { get; }
         public bool IsLoading => _loadingTask != null;
+        protected bool IsDisposed { get; private set; } = false;
 
 
         public AssetLoaderBase(string key)
@@ -58,6 +59,8 @@ namespace PBBox.AssetManagement
             if (IsAssetVaild())
             {
                 asset = _asset as TAsset;
+                onFinish?.Invoke(asset);
+                return asset;
             }
             else if (_loadingTask != null)
             {
@@ -65,16 +68,19 @@ namespace PBBox.AssetManagement
                 if (_loadingTask is Task<TAsset> assetTask)
                 {
                     asset = await assetTask;
+                    if (IsDisposed)
+                    {
+                        return null;
+                    }
+                    onFinish?.Invoke(asset);
+                    return asset;
                 }
                 else
                 {
                     Log.Error($"Loading task is not of type Task<{nameof(TAsset)}>.", LogTag, Log.PBBoxLoggerName);
+                    onFinish?.Invoke(null);
+                    return null;
                 }
-            }
-            if (asset != null)
-            {
-                onFinish?.Invoke(asset);
-                return asset;
             }
             // 开始加载
 #if PB_TEST_LOG
@@ -82,8 +88,12 @@ namespace PBBox.AssetManagement
 #endif
             _loadingTask = LoadImplAsync<TAsset>();
             asset = await (_loadingTask as Task<TAsset>);
-            _asset = asset;
             _loadingTask = null;
+            if (IsDisposed)
+            {
+                return null;
+            }
+            _asset = asset;
 #if PB_TEST_LOG
             Log.Debug($"Async asset loaded: {Key}, Type: {typeof(TAsset)}", LogTag, Log.PBBoxLoggerName);
 #endif
@@ -112,6 +122,12 @@ namespace PBBox.AssetManagement
             if (IsAssetVaild())
             {
                 assets = _asset as IList<TAsset>;
+                foreach (var asset in assets)
+                {
+                    onLoadOne?.Invoke(asset);
+                }
+                onFinish?.Invoke(assets);
+                return assets;
             }
             else if (_loadingTask != null)
             {
@@ -119,20 +135,21 @@ namespace PBBox.AssetManagement
                 if (_loadingTask is Task<IList<TAsset>> assetTask)
                 {
                     assets = await assetTask;
+                    if (IsDisposed)
+                    {
+                        return null;
+                    }
+                    foreach (var asset in assets)
+                    {
+                        onLoadOne?.Invoke(asset);
+                    }
+                    onFinish?.Invoke(assets);
+                    return assets;
                 }
                 else
                 {
                     Log.Error($"Loading task is not of type Task< IList<{nameof(TAsset)}>.", LogTag, Log.PBBoxLoggerName);
                 }
-            }
-            if (assets != null)
-            {
-                foreach (var asset in assets)
-                {
-                    onLoadOne?.Invoke(asset);
-                }
-                onFinish?.Invoke(assets);
-                return assets;
             }
             // 开始加载
 #if PB_TEST_LOG
@@ -141,6 +158,10 @@ namespace PBBox.AssetManagement
             _loadingTask = LoadAllImplAsync<TAsset>(onLoadOne);
             assets = await (_loadingTask as Task<IList<TAsset>>);
             _loadingTask = null;
+            if (IsDisposed)
+            {
+                return null;
+            }
             _asset = assets;
 #if PB_TEST_LOG
             Log.Debug($"Async assets loaded: {Key}, Type: {typeof(TAsset)}", LogTag, Log.PBBoxLoggerName);
@@ -154,26 +175,6 @@ namespace PBBox.AssetManagement
             ReferenceCount--;
             ReferenceCount = Math.Max(ReferenceCount, 0);
             LastReleaseTimeMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            //            if (ReferenceCount <= 0)
-            //            {
-            //                if (m_LoadingTask != null && !m_LoadingTask.IsCompleted)
-            //                {
-            //                    //TODO 有问题，后续在AssetManager实现按释放策略时进行处理
-            //                    ReferenceCount = 1; // 将引用计数恢复为1，等待加载完成后再释放
-            //                    m_LoadingTask.ContinueWith(t =>
-            //                    {
-            //                        ReleaseReference();
-            //                    });
-            //                }
-            //                else
-            //                {
-            //#if PB_TEST_LOG
-            //                    Log.Debug($"Asset released: {Key}", LogTag, Log.PBBoxLoggerName);
-            //#endif
-            //                    ReleaseAssetImpl();
-            //                    m_Asset = null;
-            //                }
-            //            }
         }
 
         public bool TryUnloadAsset()
@@ -204,5 +205,20 @@ namespace PBBox.AssetManagement
         protected abstract IList<TAsset> LoadAllImpl<TAsset>() where TAsset : class;
         protected abstract Task<IList<TAsset>> LoadAllImplAsync<TAsset>(Action<TAsset> onLoadOne) where TAsset : class;
         protected abstract bool UnloadImpl();
+        protected abstract void OnDispose();
+
+        void IDisposable.Dispose()
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+            IsDisposed = true;
+            OnDispose();
+            TryUnloadAsset();
+            _loadingTask = null;
+            _asset = null;
+            Key = null;
+        }
     }
 }

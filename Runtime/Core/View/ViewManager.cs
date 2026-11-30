@@ -14,7 +14,7 @@ namespace PBBox.View
     using ControllerFactoryHandler = Func<string, IViewFactory, IController>;
 
     [SingletonPriority(-1)]
-    internal class ViewManager : IViewManager, ISingletonLifecycle
+    internal class ViewManager : IViewManager, ISingletonCreateHandler
     {
         private Dictionary<string, IController> m_Controllers = new Dictionary<string, IController>();
         private Dictionary<string, ControllerFactory> m_ControllerFactories = new Dictionary<string, ControllerFactory>();
@@ -47,15 +47,10 @@ namespace PBBox.View
             return factory;
         }
 
-        public void OnCreateAsSingleton()
+        void ISingletonCreateHandler.OnCreateAsSingleton()
         {
             //收集所有的控制器工厂
             RegisterAttributeControllers();
-        }
-
-        public void OnDestroyAsSingleton()
-        {
-
         }
 
         private void RegisterAttributeControllers()

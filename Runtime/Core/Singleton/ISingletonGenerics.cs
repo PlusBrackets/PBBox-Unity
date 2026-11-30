@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using UnityEngine.PlayerLoop;
 
@@ -126,9 +127,9 @@ namespace PBBox
                 }
                 if (s_Instance != null)
                 {
-                    if (s_Instance is ISingletonLifecycle lifecycle)
+                    if (s_Instance is ISingletonCreateHandler handler)
                     {
-                        lifecycle.OnCreateAsSingleton();
+                        handler.OnCreateAsSingleton();
                     }
                     OnCreateEvent?.Invoke();
                 }
@@ -144,9 +145,9 @@ namespace PBBox
             {
                 if (HasInstance())
                 {
-                    if (s_Instance is ISingletonLifecycle lifecycle)
+                    if (s_Instance is ISingletonDestroyHandler handler)
                     {
-                        lifecycle.OnDestroyAsSingleton();
+                        handler.OnDestroyAsSingleton();
                     }
                     OnDestroyEvent?.Invoke();
                     if (s_InstanceType.IsDefined(typeof(CustomSingletonDestroyerAttribute), false))
@@ -180,9 +181,9 @@ namespace PBBox
                 s_Instance = newInstance;
                 if (s_Instance != null)
                 {
-                    if (s_Instance is ISingletonLifecycle lifecycle)
+                    if (s_Instance is ISingletonCreateHandler handler)
                     {
-                        lifecycle.OnCreateAsSingleton();
+                        handler.OnCreateAsSingleton();
                     }
                     OnCreateEvent?.Invoke();
                 }
