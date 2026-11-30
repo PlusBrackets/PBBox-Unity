@@ -15,8 +15,6 @@ namespace PBBox.Collections
     /// <summary>
     /// <para>有序的索引列表集合</para>
     /// <para>遍历期间的添加、移除和清空操作会延迟到最外层遍历结束后按顺序应用。</para>
-    /// <para>Count和Contains反映已提交的集合；不要直接修改遍历得到的桶或原始列表。</para>
-    /// <para>手动使用枚举器时必须调用Dispose，以便结束遍历并应用待处理操作。</para>
     /// </summary>
     /// <typeparam name="T"></typeparam>
     public class SortedIndexedList<T> : IEnumerable<KeyValuePair<int, IndexedList<T>>>, IEnumerable where T : Delegate
@@ -36,7 +34,6 @@ namespace PBBox.Collections
 
         public int Count { get; private set; }
         private int _iterationDepth;
-        private bool _legacyIteration;
         private List<AddRemoveOperation> _pendingOperations;
 
         public SortedIndexedList()
@@ -85,27 +82,6 @@ namespace PBBox.Collections
             return result;
         }
 
-        ///// <summary>
-        ///// 兼容旧的手动遍历标记。集合枚举器现在会自动管理遍历状态。
-        ///// </summary>
-        ///// <param name="iterating"></param>
-        ///// <param name="order"></param>
-        //[MethodImpl(MethodImplOptions.AggressiveInlining)]
-        //[Obsolete("Iteration is tracked automatically by the enumerator. Dispose the enumerator after use.")]
-        //public void SetIterating(bool iterating, int order)
-        //{
-        //    if (iterating && _iterationDepth == 0)
-        //    {
-        //        _legacyIteration = true;
-        //        _iterationDepth++;
-        //    }
-        //    else if (!iterating && _legacyIteration)
-        //    {
-        //        _legacyIteration = false;
-        //        EndIteration();
-        //    }
-        //}
-
         /// <summary>
         /// 应用所有待处理的添加和移除操作
         /// </summary>
@@ -136,27 +112,12 @@ namespace PBBox.Collections
             _pendingOperations.Clear();
         }
 
-        ///// <summary>
-        ///// <para>遍历当前集合中的所有桶，并对每个桶的原始IndexedList项目列表执行指定的操作</para>
-        ///// <para>在遍历过程中，对集合的修改会被延迟处理，直到遍历结束后应用</para>
-        ///// <para>传入的列表只可读取，其中的项目可能为null（已被移除但仍占据位置）</para>
-        ///// </summary>
-        ///// <param name="handle"></param>
-        //[MethodImpl(MethodImplOptions.AggressiveInlining)]
-        //public void ForEach(Action<List<T>> handle)
-        //{
-        //    foreach (var kvp in this)
-        //    {
-        //        handle(kvp.Value.RawItems);
-        //    }
-        //}
-
         /// <summary>
         /// 遍历当前集合中的所有有效项
         /// </summary>
         /// <param name="handle"></param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void ForEach(Action<T> handle)
+        public void ForEachChild(Action<T> handle)
         {
             foreach (var kvp in this)
             {
@@ -350,6 +311,9 @@ namespace PBBox.Collections
             Count = 0;
         }
 
+        /// <summary>
+        /// 手动使用枚举器时必须调用Dispose，以便结束遍历并应用待处理操作。
+        /// </summary>
         public Enumerator GetEnumerator()
         {
             _iterationDepth++;
@@ -374,6 +338,9 @@ namespace PBBox.Collections
             }
         }
 
+        /// <summary>
+        /// 手动使用枚举器时必须调用Dispose，以便结束遍历并应用待处理操作。
+        /// </summary>
         public struct Enumerator : IEnumerator<KeyValuePair<int, IndexedList<T>>>
         {
             private SortedIndexedList<T> _owner;
