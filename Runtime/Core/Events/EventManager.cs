@@ -14,7 +14,7 @@ namespace PBBox.Core.Events
     /// <para>有较好且稳定的订阅和取消订阅性能，发布遍历性能比多播委托稍慢(10000+事件时为多播委托的2倍左右)</para>
     /// </summary>
     [SingletonPriority(-1)]
-    public sealed partial class EventManager : IEventManager, IEventSubjectManager, ISingletonCreateHandler, ISingletonDestroyHandler
+    public sealed partial class PbEventManager : IEventManager, IEventSubjectManager, ISingletonCreateHandler, ISingletonDestroyHandler
     {
         private Dictionary<Type, TypedSubjectContainer> _typedSubjects = new Dictionary<Type, TypedSubjectContainer>();
         private Dictionary<int, IdSubjectContainer> _idSubjects = new Dictionary<int, IdSubjectContainer>();

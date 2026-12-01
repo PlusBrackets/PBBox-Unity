@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using PBBox.Core.Events;
+using PBBox.Core.Pooling;
 
 namespace PBBox.Core.Values
 {
@@ -15,7 +16,7 @@ namespace PBBox.Core.Values
     [Sirenix.OdinInspector.InlineProperty]
 #endif
     [Serializable]
-    public sealed class BindableValue<T> : IReferencePoolItem, IEventSubject, IEventPublisher, IValueHolder
+    public sealed class BindableValue<T> : IPoolObjectOnReturnHandler, IEventSubject, IEventPublisher, IValueHolder
     {
 
 #if ODIN_INSPECTOR
@@ -51,7 +52,6 @@ namespace PBBox.Core.Values
         private Action<(T newValue, T oldValue)> _onChanged;
         private Action<(BindableValue<T> property, T oldValue)> _onChangedWithSelf;
 
-        bool IReferencePoolItem.IsUsing { get; set; }
         public Type ValueType => typeof(T);
 
 
@@ -178,11 +178,9 @@ namespace PBBox.Core.Values
                 return;
             }
         }
-        
 
-        void IReferencePoolItem.OnReferenceAcquire() { }
 
-        void IReferencePoolItem.OnReferenceRelease()
+        void IPoolObjectOnReturnHandler.OnReturnToPool()
         {
             _value = default;
             _onChangedNoParam = null;

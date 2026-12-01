@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
+using PBBox.Core.Pooling;
 
 namespace PBBox.Core.Values
 {
@@ -39,7 +40,7 @@ namespace PBBox.Core.Values
     [Sirenix.OdinInspector.InlineProperty]
 #endif
     [Serializable]
-    public sealed class ValueHolder<T> : IValueHolder, IReferencePoolItem
+    public sealed class ValueHolder<T> : IValueHolder, IPoolObjectOnReturnHandler
     {
 #if ODIN_INSPECTOR
         [Sirenix.OdinInspector.HideLabel]
@@ -61,7 +62,6 @@ namespace PBBox.Core.Values
         }
 
         public Type ValueType => typeof(T);
-        bool IReferencePoolItem.IsUsing { get; set; }
 
         public ValueHolder() { }
 
@@ -91,9 +91,7 @@ namespace PBBox.Core.Values
             return false;
         }
 
-        void IReferencePoolItem.OnReferenceAcquire() { }
-
-        void IReferencePoolItem.OnReferenceRelease()
+        void IPoolObjectOnReturnHandler.OnReturnToPool()
         {
             _value = default(T);
         }

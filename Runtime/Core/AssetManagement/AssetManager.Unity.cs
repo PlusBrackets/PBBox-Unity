@@ -3,7 +3,7 @@ using PBBox.Core.AssetManagement.Unity;
 
 namespace PBBox.Core.AssetManagement
 {
-    internal partial class AssetManager
+    internal partial class PbAssetManager
     {
         //TODO 后续应该用源生成其自动生成注册代码
         partial void RegisterLoaderFactories()

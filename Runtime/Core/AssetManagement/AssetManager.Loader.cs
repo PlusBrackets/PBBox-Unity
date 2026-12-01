@@ -8,7 +8,7 @@ using System.Runtime.CompilerServices;
 
 namespace PBBox.Core.AssetManagement
 {
-    internal sealed partial class AssetManager : IAssetLoaderManager
+    internal sealed partial class PbAssetManager : IAssetLoaderManager
     {
         /// <summary>
         /// 加载器容器列表

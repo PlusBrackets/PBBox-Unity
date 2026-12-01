@@ -7,7 +7,7 @@ using System.Collections.Generic;
 
 namespace PBBox.Core.Events
 {
-    public sealed partial class EventManager
+    public sealed partial class PbEventManager
     {
         private class TypedSubjectContainer
         {

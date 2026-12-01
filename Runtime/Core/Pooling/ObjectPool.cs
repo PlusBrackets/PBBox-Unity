@@ -13,7 +13,7 @@ namespace PBBox.Core.Pooling
     /// 基础的对象池实现，支持空闲对象过期和自动修剪
     /// </summary>
     /// <typeparam name="T"></typeparam>
-    public class ObjectPool<T> : IObjectPool<T>, IObjectPool, IIdleExpiringObjectPool, IDisposable where T : class
+    public partial class ObjectPool<T> : IObjectPool<T>, IObjectPool, IIdleExpiringObjectPool, IDisposable where T : class
     {
         private struct Entry
         {
@@ -28,7 +28,7 @@ namespace PBBox.Core.Pooling
         }
         
         private readonly List<Entry> _pool;
-        private readonly int _maxSize;
+        private readonly int _listMaxSize;
         private readonly Func<T> _createFunc;
         private readonly Action<T> _onRent;
         private readonly Action<T> _onReturn;
@@ -56,17 +56,17 @@ namespace PBBox.Core.Pooling
         /// <param name="onRent"></param>
         /// <param name="onReturn"></param>
         /// <param name="onDestroy"></param>
-        /// <param name="defaultCapacity"></param>
+        /// <param name="init"></param>
         /// <param name="maxSize"></param>
         /// <exception cref="ArgumentNullException"></exception>
-        public ObjectPool(Func<T> createFunc, Action<T> onRent = null, Action<T> onReturn = null, Action<T> onDestroy = null, int defaultCapacity = 10, int maxSize = 10000)
+        public ObjectPool(Func<T> createFunc, Action<T> onRent = null, Action<T> onReturn = null, Action<T> onDestroy = null, int initialCapacity = 10, int maxSize = 10000)
         {
             _createFunc = createFunc ?? throw new ArgumentNullException(nameof(createFunc));
-            _pool = new List<Entry>(defaultCapacity);
+            _pool = new List<Entry>(initialCapacity);
             _onRent = onRent;
             _onReturn = onReturn;
             _onDestroy = onDestroy;
-            _maxSize = maxSize;
+            _listMaxSize = maxSize - 1;
             _idleTimeout = 600f;
             _trimMaxDestroyCount = int.MaxValue;
             _trimMaxDestroyRatio = null;
@@ -135,7 +135,7 @@ namespace PBBox.Core.Pooling
             if (count > 0)
             {
                 _cachedItem = _createFunc();
-                for (int i = 1; i < count && _pool.Count < _maxSize; i++)
+                for (int i = 1; i < count && _pool.Count < _listMaxSize; i++)
                 {
                     _pool.Add(new Entry(_createFunc(), _clock.Now));
                 }
@@ -164,9 +164,9 @@ namespace PBBox.Core.Pooling
             {
                 obj = _createFunc();
             }
-            if(obj is IPoolObjectOnRentHandler handler)
+            if (obj is IPoolObjectOnRentHandler handler)
             {
-                handler.OnRent();
+                handler.OnRentFromPool();
             }
             _onRent?.Invoke(obj);
             return obj;
@@ -177,14 +177,14 @@ namespace PBBox.Core.Pooling
         {
             if (obj is IPoolObjectOnReturnHandler handler)
             {
-                handler.OnReturn();
+                handler.OnReturnToPool();
             }
             _onReturn?.Invoke(obj);
             if (_cachedItem == null)
             {
                 _cachedItem = obj;
             }
-            else if (_pool.Count < _maxSize)
+            else if (_pool.Count < _listMaxSize)
             {
                 _pool.Add(new Entry(obj, _clock.Now));
             }
@@ -192,15 +192,23 @@ namespace PBBox.Core.Pooling
             {
                 _onDestroy?.Invoke(obj);
 #if UNITY_EDITOR || PB_TEST_LOG
-                Log.Warning($"Object pool reached max size of {_maxSize}. Object will not be added to the pool.", "ObjectPool", Log.PBBoxLoggerName);
+                Log.Warning($"Object pool reached max size of {_listMaxSize + 1}. Object will not be added to the pool.", nameof(ObjectPool<T>), Log.PBBoxLoggerName);
 #endif
             }
         }
 
-
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void IObjectPool.Return(object obj)
         {
-            Return((T)obj);
+            if (obj is T t)
+            {
+                Return(t);
+            }
+            else
+            {
+                Log.Error($"Object of type {obj.GetType()} cannot be returned to this pool.", nameof(ObjectPool<T>), Log.PBBoxLoggerName);
+            }
+            
         }
 
         public void Clear()

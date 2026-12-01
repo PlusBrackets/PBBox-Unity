@@ -137,19 +137,70 @@ namespace PBBox.Core.Pooling
             return totalDestroyed;
         }
 
-        internal static ObjectPool<T> CreateGenericPool<T>() where T : class, new()
+        internal static ObjectPool<T> CreateGenericPoolWithAutoTrim<T>() where T : class, new()
         {
             return new ObjectPool<T>(() => new T(), onDestroy: obj => (obj as IDisposable)?.Dispose())
                 .SetTrimExpiredParam(DefaultIdleTimeout)
                 .SetTrimMaxDestroyRatio(DefaultTrimMaxDestroyRatio)
                 .SetAutoTrimExpried(true);
         }
-        internal static ObjectPool<T> CreateCollectionPool<T, TItem>() where T : class, ICollection<TItem>, new()
+        internal static ObjectPool<T> CreateCollectionPoolWithAutoTrim<T, TItem>() where T : class, ICollection<TItem>, new()
         {
             return new ObjectPool<T>(() => new T(), onReturn: obj => obj.Clear())
                 .SetTrimExpiredParam(DefaultIdleTimeout)
                 .SetTrimMaxDestroyRatio(DefaultTrimMaxDestroyRatio)
                 .SetAutoTrimExpried(true);
         }
+
+        /// <summary>
+        /// 创建一个通用对象池实例。新建对象使用new T()，销毁对象时会调用IDisposable.Dispose()（如果对象实现了IDisposable）。
+        /// </summary>
+        public static ObjectPool<T> CreateGeneric<T>(Action<T> onRent = null, Action<T> onReturn = null, int initialCapacity = 10, int maxSize = 10000) where T : class, new()
+        {
+            return new ObjectPool<T>(
+                () => new T(),
+                 onRent,
+                 onReturn,
+                 obj => (obj as IDisposable)?.Dispose(),
+                 initialCapacity, maxSize);
+        }
+
+        /// <summary>
+        /// 创建一个集合对象池实例。新建对象使用new T()，归还对象时会调用Clear()方法清空集合。
+        /// </summary>
+        public static ObjectPool<T> CreateCollection<T, TItem>(Action<T> onRent = null, Action<T> onReturn = null, int initialCapacity = 10, int maxSize = 10000) where T : class, ICollection<TItem>, new()
+        {
+            return new ObjectPool<T>(
+                () => new T(),
+                onRent,
+                onReturn,
+                obj => obj.Clear(),
+                initialCapacity, maxSize);
+        }
+
+        /// <summary>
+        /// 创建一个List对象池实例。新建对象使用new List<T>()，归还对象时会调用Clear()方法清空列表。
+        /// </summary>
+        public static ObjectPool<List<T>> CreateList<T>(Action<List<T>> onRent = null, Action<List<T>> onReturn = null, int initialCapacity = 10, int maxSize = 10000)
+        {
+            return CreateCollection<List<T>, T>(onRent, onReturn, initialCapacity, maxSize);
+        }
+
+        /// <summary>
+        /// 创建一个HashSet对象池实例。新建对象使用new HashSet<T>()，归还对象时会调用Clear()方法清空集合。
+        /// </summary>
+        public static ObjectPool<HashSet<T>> CreateHashSet<T>(Action<HashSet<T>> onRent = null, Action<HashSet<T>> onReturn = null, int initialCapacity = 10, int maxSize = 10000)
+        {
+            return CreateCollection<HashSet<T>, T>(onRent, onReturn, initialCapacity, maxSize);
+        }
+
+        /// <summary>
+        /// 创建一个Dictionary对象池实例。新建对象使用new Dictionary<TKey, TValue>()，归还对象时会调用Clear()方法清空字典。
+        /// </summary>
+        public static ObjectPool<Dictionary<TKey, TValue>> CreateDictionary<TKey, TValue>(Action<Dictionary<TKey, TValue>> onRent = null, Action<Dictionary<TKey, TValue>> onReturn = null, int initialCapacity = 10, int maxSize = 10000)
+        {
+            return CreateCollection<Dictionary<TKey, TValue>, KeyValuePair<TKey, TValue>>(onRent, onReturn, initialCapacity, maxSize);
+        }
+
     }
 }

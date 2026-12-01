@@ -12,7 +12,7 @@ namespace PBBox.Core.Pooling
     /// <summary>
     /// 对象池管理器
     /// </summary>
-    public class ObjectPoolManager : IPoolManager, ISingletonDestroyHandler
+    public class PbObjectPoolManager : IPoolManager, ISingletonDestroyHandler
     {
         private Dictionary<Type, IObjectPool> _pools = new Dictionary<Type, IObjectPool>();
         private Dictionary<object, IObjectPool> _keyedPools = new Dictionary<object, IObjectPool>();
@@ -24,7 +24,7 @@ namespace PBBox.Core.Pooling
             {
                 return true;
             }
-            Log.Error($"Failed to register pool for type {typeof(T)}. A pool for this type already exists.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
+            Log.Error($"Failed to register pool for type {typeof(T)}. A pool for this type already exists.", nameof(PbObjectPoolManager), Log.PBBoxLoggerName);
             return false;
         }
 
@@ -34,7 +34,7 @@ namespace PBBox.Core.Pooling
             {
                 return true;
             }
-            Log.Error($"Failed to register pool for key {key}. A pool for this key already exists.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
+            Log.Error($"Failed to register pool for key {key}. A pool for this key already exists.", nameof(PbObjectPoolManager), Log.PBBoxLoggerName);
             return false;
         }
 
@@ -51,7 +51,7 @@ namespace PBBox.Core.Pooling
             pool = removedPool as IObjectPool<T>;
             if (result && pool == null)
             {
-                Log.Error($"Unregister pool for key {key} but the pool is of a different type.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
+                Log.Error($"Unregister pool for key {key} but the pool is of a different type.", nameof(PbObjectPoolManager), Log.PBBoxLoggerName);
             }
             return result;
         }
@@ -92,7 +92,7 @@ namespace PBBox.Core.Pooling
                     pool = typedPool;
                     return pool;
                 }
-                Log.Error($"Failed to get pool for key {key}. The existing pool is of a different type.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
+                Log.Error($"Failed to get pool for key {key}. The existing pool is of a different type.", nameof(PbObjectPoolManager), Log.PBBoxLoggerName);
                 return null;
             }
             pool = createPoolFunc?.Invoke();

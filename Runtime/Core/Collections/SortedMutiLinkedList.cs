@@ -6,6 +6,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Collections;
 using System.Collections.Generic;
+using PBBox.Core.Pooling;
 
 namespace PBBox.Core.Collections
 {
@@ -28,11 +29,11 @@ namespace PBBox.Core.Collections
     /// <para>Key可以相同，不同的Key过多会在插入时造成一定程度的性能问题。遍历性能与LinkedList一致。</para>
     /// </summary>
     /// <typeparam name="TValue"></typeparam>
-    public partial class SortedMutiLinkedList<TKey, TValue> : IEnumerable<TValue>, IEnumerable, IReferencePoolItem where TKey : IComparable<TKey>, IEquatable<TKey>
+    public partial class SortedMutiLinkedList<TKey, TValue> : IEnumerable<TValue>, IEnumerable, IPoolObjectOnReturnHandler where TKey : IComparable<TKey>, IEquatable<TKey>
     {
         //节点cache，减少移除添加时的gc
-        private readonly Lazy<ReferenceTempCache<LinkedListNode<KeyValueEntry<TKey, TValue>>>> m_NodeCache;
-        private readonly Lazy<ReferenceTempCache<LinkedListNode<Group>>> m_GroupNodeCache;
+        private readonly Lazy<ObjectPoolLite<LinkedListNode<KeyValueEntry<TKey, TValue>>>> m_NodeCache;
+        private readonly Lazy<ObjectPoolLite<LinkedListNode<Group>>> m_GroupNodeCache;
 
         //终结节点字典，用于快速查询。
         private Dictionary<TKey, LinkedListNode<Group>> m_GroupLookUp;
@@ -47,21 +48,19 @@ namespace PBBox.Core.Collections
         public int Count => m_List.Count;
         public int GroupCount => m_SortedGroupList.Count;
 
-        bool IReferencePoolItem.IsUsing { get; set; } = true;
-
         public SortedMutiLinkedList()
         {
             m_GroupLookUp = new Dictionary<TKey, LinkedListNode<Group>>();
             m_List = new LinkedList<KeyValueEntry<TKey, TValue>>();
             m_SortedGroupList = new LinkedList<Group>();
-            m_NodeCache = new Lazy<ReferenceTempCache<LinkedListNode<KeyValueEntry<TKey, TValue>>>>();
-            m_GroupNodeCache = new Lazy<ReferenceTempCache<LinkedListNode<Group>>>();
+            m_NodeCache = new Lazy<ObjectPoolLite<LinkedListNode<KeyValueEntry<TKey, TValue>>>>();
+            m_GroupNodeCache = new Lazy<ObjectPoolLite<LinkedListNode<Group>>>();
         }
 
         private LinkedListNode<KeyValueEntry<TKey, TValue>> TryAcquireNode(KeyValueEntry<TKey, TValue> item)
         {
             //从缓存中取LinkedListNode，若无则创建
-            if (!m_NodeCache.IsValueCreated || !m_NodeCache.Value.TryAcquire(out var node))
+            if (!m_NodeCache.IsValueCreated || !m_NodeCache.Value.TryRent(out var node))
             {
                 node = new LinkedListNode<KeyValueEntry<TKey, TValue>>(item);
             }
@@ -75,7 +74,7 @@ namespace PBBox.Core.Collections
         private LinkedListNode<Group> TryAcquireGroupNode(Group item)
         {
             //从缓存中取LinkedListNode，若无则创建
-            if (!m_GroupNodeCache.IsValueCreated || !m_GroupNodeCache.Value.TryAcquire(out var node))
+            if (!m_GroupNodeCache.IsValueCreated || !m_GroupNodeCache.Value.TryRent(out var node))
             {
                 node = new LinkedListNode<Group>(item);
             }
@@ -276,10 +275,10 @@ namespace PBBox.Core.Collections
                     m_SortedGroupList.Remove(groupNode);
                     //回收terminal
                     groupNode.Value = default(Group);
-                    m_GroupNodeCache.Value.Release(groupNode);
+                    m_GroupNodeCache.Value.Return(groupNode);
                 }
                 removedNode.Value = default(KeyValueEntry<TKey, TValue>);
-                m_NodeCache.Value.Release(removedNode);
+                m_NodeCache.Value.Return(removedNode);
                 return true;
             }
             return false;
@@ -315,19 +314,19 @@ namespace PBBox.Core.Collections
             return this.GetEnumerator();
         }
 
-        void IReferencePoolItem.OnReferenceAcquire()
-        {
-            if(m_List.Count > 0)
-            {
-                throw new Log.FetalErrorException(
-                    "The SortedMutiLinkedList is not empty when acquiring from the reference pool. Please check the code.",
-                    "SortedMutiLinkedList",
-                    Log.PBBoxLoggerName);
-            }
-            Clear();
-        }
+        //        void IReferencePoolItem.OnReferenceAcquire()
+        //        {
+        //            if(m_List.Count > 0)
+        //            {
+        //                throw new Log.FetalErrorException(
+        //                    "The SortedMutiLinkedList is not empty when acquiring from the reference pool. Please check the code.",
+        //                    "SortedMutiLinkedList",
+        //                    Log.PBBoxLoggerName);
+        //            }
+        //            Clear();
+        //        }
 
-        void IReferencePoolItem.OnReferenceRelease()
+        void IPoolObjectOnReturnHandler.OnReturnToPool()
         {
             Clear();
         }

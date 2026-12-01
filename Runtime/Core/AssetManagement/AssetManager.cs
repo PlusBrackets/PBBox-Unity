@@ -11,7 +11,7 @@ using PBBox.Core.Singletons;
 namespace PBBox.Core.AssetManagement
 {
     [SingletonPriority(-1)]
-    internal sealed partial class AssetManager : IAssetManager, ISingletonCreateHandler, ISingletonDestroyHandler
+    internal sealed partial class PbAssetManager : IAssetManager, ISingletonCreateHandler, ISingletonDestroyHandler
     {
         // 当前资源管理器的卸载策略
         public AssetUnloadStrategy UnloadStrategy { get; private set; }

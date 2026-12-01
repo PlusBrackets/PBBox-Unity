@@ -11,7 +11,10 @@ namespace PBBox.Core.Pooling
     /// </summary>
     public interface IPoolObjectOnRentHandler
     {
-        void OnRent();
+        /// <summary>
+        /// 当对象从对象池中被租用时调用
+        /// </summary>
+        void OnRentFromPool();
     }
 
     /// <summary>
@@ -19,7 +22,10 @@ namespace PBBox.Core.Pooling
     /// </summary>
     public interface IPoolObjectOnReturnHandler
     {
-        void OnReturn();
+        /// <summary>
+        /// 当对象被归还到对象池中时调用
+        /// </summary>
+        void OnReturnToPool();
     }
     
     /// <summary>

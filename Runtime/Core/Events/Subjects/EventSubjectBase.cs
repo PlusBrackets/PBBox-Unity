@@ -4,6 +4,7 @@
  --------------------------------------------------------*/
 using System;
 using PBBox.Core.Collections;
+using PBBox.Core.Pooling;
 
 namespace PBBox.Core.Events
 {   
@@ -11,7 +12,7 @@ namespace PBBox.Core.Events
     /// 事件主题的基类，管理事件处理器的订阅和取消订阅
     /// </summary>
     /// <typeparam name="THandler"></typeparam>
-    public abstract class EventSubjectBase<THandler> : IReferencePoolItem where THandler : Delegate
+    public abstract class EventSubjectBase<THandler> : IPoolObjectOnReturnHandler where THandler : Delegate
     {
         protected SortedIndexedList<THandler> _handlersCollection = null;
 
@@ -23,8 +24,6 @@ namespace PBBox.Core.Events
         /// 当前集合是否严格按照处理器的添加顺序执行
         /// </summary>
         public bool KeepInBucketItemOrderly => _keepInBucketItemOrderly;
-
-        bool IReferencePoolItem.IsUsing { get; set; }
 
         protected abstract IEventSubject Subject { get; }
         protected abstract string LogTag { get; }
@@ -102,21 +101,13 @@ namespace PBBox.Core.Events
             return _handlersCollection;
         }
 
-        void IReferencePoolItem.OnReferenceAcquire()
+
+        void IPoolObjectOnReturnHandler.OnReturnToPool()
         {
-            OnReferenceAcquire();
+            OnReturnToPool();
         }
 
-        void IReferencePoolItem.OnReferenceRelease()
-        {
-            OnReferenceRelease();
-        }
-
-        protected virtual void OnReferenceAcquire()
-        {
-        }
-
-        protected virtual void OnReferenceRelease()
+        protected virtual void OnReturnToPool()
         {
             _handlersCollection.Clear();
             _keepInBucketItemOrderly = true;
