@@ -1,14 +1,14 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2025 PlusBrackets
- *@update: 2025.05.06
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using PBBox.Core.Utils;
 
-namespace PBBox
+namespace PBBox.Core.Singletons
 {
     /// <summary>
     /// 单例

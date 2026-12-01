@@ -1,11 +1,10 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2023 PlusBrackets
- *@update: 2023.01.11
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
 
-namespace PBBox
+namespace PBBox.Core.Singletons
 {
     /// <summary>
     /// 手动创建单例，该特性会使单例类无法自动创建，需要手动使用SetInstance来设置实例

@@ -1,4 +1,4 @@
-using PBBox.View;
+using PBBox.Core.Views;
 
 namespace PBBox.UI
 {

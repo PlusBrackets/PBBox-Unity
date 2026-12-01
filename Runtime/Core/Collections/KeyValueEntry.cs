@@ -1,12 +1,11 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2023 PlusBrackets
- *@update: 2023.01.18
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
 using System.Collections.Generic;
 
-namespace PBBox.Collections
+namespace PBBox.Core.Collections
 {
     /// <summary>
     /// 类似于KeyValuePair，但继承了IEquatable和IComparable，避免在自身比较时产生gc

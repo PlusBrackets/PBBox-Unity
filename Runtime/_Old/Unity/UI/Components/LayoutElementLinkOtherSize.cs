@@ -10,6 +10,7 @@ using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using PBBox;
 using System;
+using PBBox.Core.Events;
 
 namespace PBBox.Unity.UI
 {

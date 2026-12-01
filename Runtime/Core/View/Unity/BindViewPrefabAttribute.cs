@@ -1,7 +1,7 @@
-using System.Threading.Tasks;
-using UnityEngine;
+#if UNITY_5_3_OR_NEWER
+using PBBox.Core.AssetManagement;
 
-namespace PBBox.View
+namespace PBBox.Core.Views.Unity
 {
 
     public class BindViewPrefabAttribute : BindViewAttributeBase
@@ -24,3 +24,4 @@ namespace PBBox.View
         }
     }
 }
+#endif

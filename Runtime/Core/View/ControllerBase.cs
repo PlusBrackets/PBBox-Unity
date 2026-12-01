@@ -6,7 +6,7 @@
 
 using System;
 
-namespace PBBox.View
+namespace PBBox.Core.Views
 {
 
     public abstract class ControllerBase : IController

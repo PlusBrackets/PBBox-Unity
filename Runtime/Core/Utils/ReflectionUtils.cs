@@ -1,21 +1,31 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2025 PlusBrackets
- *@update: 2025.05.12
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System.Linq;
 using System;
 using System.Collections.Generic;
-using System.Collections;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
-namespace PBBox
+namespace PBBox.Core.Utils
 {
     /// <summary>
     /// c#反射工具
     /// </summary>
     public static class ReflectionUtils
     {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static IReadOnlyCollection<Assembly> GetCurrentAssemblies()
+        {
+#if UNITY_5_3_OR_NEWER
+            return UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies();
+
+#else
+            return AppDomain.CurrentDomain.GetAssemblies();
+#endif
+        }
+
         /// <summary>
         /// 获取T的所有子类
         /// </summary>
@@ -24,9 +34,9 @@ namespace PBBox
         /// <param name="domain"></param>
         /// <typeparam name="T"></typeparam>
         /// <returns></returns>
-        public static IEnumerable<Type> GetAllChildClass<T>(bool moreDeep = true, bool containAbstract = false, AppDomain domain = null, IEnumerable<string> assemblyNames = null)
+        public static IEnumerable<Type> GetAllChildClass<T>(bool moreDeep = true, bool containAbstract = false, IEnumerable<string> assemblyNames = null)
         {
-            return GetAllChildClass(typeof(T), moreDeep, containAbstract, domain, assemblyNames);
+            return GetAllChildClass(typeof(T), moreDeep, containAbstract, assemblyNames);
         }
 
         /// <summary>
@@ -37,32 +47,30 @@ namespace PBBox
         /// <param name="containAbstract"></param>
         /// <param name="domain"></param>
         /// <returns></returns>
-        public static IEnumerable<Type> GetAllChildClass(this Type target, bool moreDeep = true, bool containAbstract = false, AppDomain domain = null, IEnumerable<string> assemblyNames = null)
+        public static IEnumerable<Type> GetAllChildClass(this Type target, bool moreDeep = true, bool containAbstract = false, IEnumerable<string> assemblyNames = null)
         {
 #if PB_TEST_LOG || UNITY_EDITOR
             var test = new System.Diagnostics.Stopwatch();
             test.Start();
 #endif
-            if (domain == null)
-                domain = AppDomain.CurrentDomain;
             Type type = target;
             IEnumerable<Type> result = null;
             if (moreDeep)
             {
                 if (type.IsClass)
-                    result = domain.GetAssemblies().Where(a => assemblyNames == null || assemblyNames.Count() == 0 || assemblyNames.Contains(a.GetName().Name))
+                    result = GetCurrentAssemblies().Where(a => assemblyNames == null || assemblyNames.Count() == 0 || assemblyNames.Contains(a.GetName().Name))
                         .SelectMany(a => a.GetTypes().Where(t => (containAbstract || !t.IsAbstract) && t.IsSubclassOf(type)));
                 else if (type.IsInterface)
-                    result = domain.GetAssemblies().Where(a => assemblyNames == null || assemblyNames.Count() == 0 || assemblyNames.Contains(a.GetName().Name))
+                    result = GetCurrentAssemblies().Where(a => assemblyNames == null || assemblyNames.Count() == 0 || assemblyNames.Contains(a.GetName().Name))
                         .SelectMany(a => a.GetTypes().Where(t => (containAbstract || !t.IsAbstract) && type.IsAssignableFrom(t)));
             }
             else
             {
                 if (type.IsClass)
-                    result = domain.GetAssemblies().Where(a => assemblyNames == null || assemblyNames.Count() == 0 || assemblyNames.Contains(a.GetName().Name))
+                    result = GetCurrentAssemblies().Where(a => assemblyNames == null || assemblyNames.Count() == 0 || assemblyNames.Contains(a.GetName().Name))
                         .SelectMany(a => a.GetTypes().Where(t => (containAbstract || !t.IsAbstract) && t.BaseType == type));
                 else if (type.IsInterface)
-                    result = domain.GetAssemblies().Where(a => assemblyNames == null || assemblyNames.Count() == 0 || assemblyNames.Contains(a.GetName().Name))
+                    result = GetCurrentAssemblies().Where(a => assemblyNames == null || assemblyNames.Count() == 0 || assemblyNames.Contains(a.GetName().Name))
                         .SelectMany(a => a.GetTypes().Where(t => (containAbstract || !t.IsAbstract) && t.GetInterfaces().Contains(type)));
             }
 #if PB_TEST_LOG || UNITY_EDITOR
@@ -81,15 +89,13 @@ namespace PBBox
         /// <param name="domain"></param>
         /// <typeparam name="TAttribute"></typeparam>
         /// <returns></returns>
-        public static IEnumerable<Type> GetAllClassWithAttribute<TAttribute>(bool containAbstract = false, bool inherit = true, AppDomain domain = null, IEnumerable<string> assemblyNames = null) where TAttribute : Attribute
+        public static IEnumerable<Type> GetAllClassWithAttribute<TAttribute>(bool containAbstract = false, bool inherit = true, IEnumerable<string> assemblyNames = null) where TAttribute : Attribute
         {
 #if PB_TEST_LOG || UNITY_EDITOR
             var test = new System.Diagnostics.Stopwatch();
             test.Start();
 #endif
-            if (domain == null)
-                domain = AppDomain.CurrentDomain;
-            var result = domain.GetAssemblies().Where(a => assemblyNames == null || assemblyNames.Count() == 0 || assemblyNames.Contains(a.GetName().Name))
+            var result = GetCurrentAssemblies().Where(a => assemblyNames == null || assemblyNames.Count() == 0 || assemblyNames.Contains(a.GetName().Name))
                 .SelectMany(a => a.GetTypes().Where(t => t.IsDefined(typeof(TAttribute), inherit)));
 #if PB_TEST_LOG || UNITY_EDITOR
             test.Stop();
@@ -108,9 +114,9 @@ namespace PBBox
         /// <param name="domain"></param>
         /// <typeparam name="TAttribute"></typeparam>
         /// <returns></returns>
-        public static IEnumerable<Type> GetAllChildClassWithAttribute<TAttribute>(this Type target, bool inherit = false, bool moreDeep = true, bool containAbstract = false, AppDomain domain = null, IEnumerable<string> assemblyNames = null) where TAttribute : Attribute
+        public static IEnumerable<Type> GetAllChildClassWithAttribute<TAttribute>(this Type target, bool inherit = false, bool moreDeep = true, bool containAbstract = false, IEnumerable<string> assemblyNames = null) where TAttribute : Attribute
         {
-            return GetAllChildClass(target, moreDeep, containAbstract, domain, assemblyNames).Where(t => t.IsDefined(typeof(TAttribute), inherit));
+            return GetAllChildClass(target, moreDeep, containAbstract, assemblyNames).Where(t => t.IsDefined(typeof(TAttribute), inherit));
         }
 
         /// <summary>
@@ -123,9 +129,9 @@ namespace PBBox
         /// <typeparam name="TType"></typeparam>
         /// <typeparam name="TAttribute"></typeparam>
         /// <returns></returns>
-        public static IEnumerable<Type> GetAllChildClassWithAttribute<TType, TAttribute>(bool inherit = false, bool moreDeep = true, bool containAbstract = false, AppDomain domain = null, IEnumerable<string> assemblyNames = null) where TAttribute : Attribute
+        public static IEnumerable<Type> GetAllChildClassWithAttribute<TType, TAttribute>(bool inherit = false, bool moreDeep = true, bool containAbstract = false, IEnumerable<string> assemblyNames = null) where TAttribute : Attribute
         {
-            return GetAllChildClassWithAttribute<TAttribute>(typeof(TType), inherit, moreDeep, containAbstract, domain, assemblyNames);
+            return GetAllChildClassWithAttribute<TAttribute>(typeof(TType), inherit, moreDeep, containAbstract, assemblyNames);
         }
 
         /// <summary>
@@ -135,19 +141,15 @@ namespace PBBox
         /// <param name="domain"></param>
         /// <typeparam name="TAttribute"></typeparam>
         /// <returns></returns>
-        public static IEnumerable<MethodInfo> GetAllMethodWithAtturbute<TAttribute>(BindingFlags bindingFlags = BindingFlags.Default, bool inherit = false, AppDomain domain = null, IEnumerable<string> assemblyNames = null)
+        public static IEnumerable<MethodInfo> GetAllMethodWithAtturbute<TAttribute>(BindingFlags bindingFlags = BindingFlags.Default, bool inherit = false, IEnumerable<string> assemblyNames = null)
         {
 #if PB_TEST_LOG || UNITY_EDITOR
             var test = new System.Diagnostics.Stopwatch();
             test.Start();
 #endif
             IEnumerable<MethodInfo> result = null;
-            if (domain == null)
-            {
-                domain = AppDomain.CurrentDomain;
-            }
 
-            result = domain.GetAssemblies().Where(a => assemblyNames == null || assemblyNames.Count() == 0 || assemblyNames.Contains(a.GetName().Name))
+            result = GetCurrentAssemblies().Where(a => assemblyNames == null || assemblyNames.Count() == 0 || assemblyNames.Contains(a.GetName().Name))
                 .SelectMany(a => a.GetTypes().SelectMany(t => t.GetMethods(bindingFlags).Where(m => m.IsDefined(typeof(TAttribute), inherit))));
 #if PB_TEST_LOG || UNITY_EDITOR
             test.Stop();
@@ -163,19 +165,15 @@ namespace PBBox
         /// <param name="domain"></param>
         /// <typeparam name="TMethodAttribute"></typeparam>
         /// <returns></returns>
-        public static IEnumerable<MethodInfo> GetAllMethodWithAtturbute<TClassAttribute, TMethodAttribute>(BindingFlags bindingFlags = BindingFlags.Default, bool inherit = false, AppDomain domain = null, IEnumerable<string> assemblyNames = null)
+        public static IEnumerable<MethodInfo> GetAllMethodWithAtturbute<TClassAttribute, TMethodAttribute>(BindingFlags bindingFlags = BindingFlags.Default, bool inherit = false, IEnumerable<string> assemblyNames = null)
         {
 #if PB_TEST_LOG || UNITY_EDITOR
             var test = new System.Diagnostics.Stopwatch();
             test.Start();
 #endif
             IEnumerable<MethodInfo> result = null;
-            if (domain == null)
-            {
-                domain = AppDomain.CurrentDomain;
-            }
 
-            result = domain.GetAssemblies().Where(a => assemblyNames == null || assemblyNames.Count() == 0 || assemblyNames.Contains(a.GetName().Name))
+            result = GetCurrentAssemblies().Where(a => assemblyNames == null || assemblyNames.Count() == 0 || assemblyNames.Contains(a.GetName().Name))
                 .SelectMany(a => a.GetTypes().Where(t => t.IsDefined(typeof(TClassAttribute), inherit)).SelectMany(t => t.GetMethods(bindingFlags).Where(m => m.IsDefined(typeof(TMethodAttribute), inherit))));
 #if PB_TEST_LOG || UNITY_EDITOR
             test.Stop();
@@ -192,13 +190,10 @@ namespace PBBox
         /// <param name="assemblyNames"></param>
         /// <param name="domain"></param>
         /// <returns></returns>
-        public static IEnumerable<Type> GetReferencingClass(this Type target, bool includeAbstractClass = false, IEnumerable<string> assemblyNames = null, AppDomain domain = null)
+        public static IEnumerable<Type> GetReferencingClass(this Type target, bool includeAbstractClass = false, IEnumerable<string> assemblyNames = null)
         {
-            if (domain == null)
-                domain = AppDomain.CurrentDomain;
             IEnumerable<Type> result = null;
-            var allTypes = domain
-                .GetAssemblies()
+            var allTypes = GetCurrentAssemblies()
                 .Where(a => assemblyNames == null || assemblyNames.Count() == 0 || assemblyNames.Contains(a.GetName().Name))
                 .SelectMany(a => a.GetTypes());
             if (target.IsClass)

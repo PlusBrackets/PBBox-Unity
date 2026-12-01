@@ -1,6 +1,10 @@
+/*--------------------------------------------------------
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
+ --------------------------------------------------------*/
 using System.Collections;
 using System.Collections.Generic;
-using PBBox.AssetManagement;
+using PBBox.Core.AssetManagement;
 
 namespace PBBox
 {

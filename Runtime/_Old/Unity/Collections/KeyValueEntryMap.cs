@@ -8,7 +8,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace PBBox.Collections
+namespace PBBox.Core.Collections
 {
     /// <summary>
     /// 可序列化的字典结构, 性能略逊Dictionary（相当于封装Dictionary）但相差不大

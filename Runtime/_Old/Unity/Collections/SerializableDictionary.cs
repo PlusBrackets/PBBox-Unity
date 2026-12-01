@@ -3,7 +3,7 @@
  *@update: 2023.04.12
  *@author: PlusBrackets
  --------------------------------------------------------*/
-namespace PBBox.Collections
+namespace PBBox.Core.Collections
 {
     // Dictionary<TKey, TValue>
     /// <summary>

@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
 
-namespace PBBox.View
+namespace PBBox.Core.Views
 {
 
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]

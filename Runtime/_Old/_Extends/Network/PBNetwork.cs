@@ -8,6 +8,8 @@ using System.Collections.Generic;
 using UnityEngine;
 using System;
 using UnityEngine.Networking;
+using PBBox.Core.Singletons;
+using PBBox.Core.Singletons.Unity;
 
 namespace PBBox.Network
 {
@@ -15,7 +17,6 @@ namespace PBBox.Network
     [MonoSingletonDestroyer]
     public class PBNetwork : MonoSingleton<PBNetwork>, ISingletonCreateHandler
     {
-
 
         #region static property
         /// <summary>

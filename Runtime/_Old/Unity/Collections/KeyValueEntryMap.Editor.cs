@@ -9,7 +9,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor;
 
-namespace PBBox.Collections
+namespace PBBox.Core.Collections
 {
     [CustomPropertyDrawer(typeof(KeyValueEntryMap<,,>), true)]
     internal class KeyValueEntryMapDrawer : PropertyDrawer

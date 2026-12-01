@@ -5,9 +5,9 @@
  --------------------------------------------------------*/
 
 using System;
-using PBBox.View;
+using PBBox.Core.Singletons;
 
-namespace PBBox
+namespace PBBox.Core.Views
 {
     public interface IViewManager : ISingleton<IViewManager>
     {

@@ -7,7 +7,7 @@ using System;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 using UnityEngine;
-using PBBox.Properties;
+using PBBox.Core.Timing;
 
 namespace PBBox
 {
@@ -244,7 +244,7 @@ namespace PBBox
             return Do(async () =>
             {
                 //delayTimer.UseUnscaleTime = useUnscaleTime;
-                delayTimer.ChangeClock(useUnscaleTime ? Clocks.GameUnscaleTime : Clocks.GameTime);
+                delayTimer.ChangeClock(useUnscaleTime ? Clocks.UnityUnscaleTime : Clocks.GameTime);
                 delayTimer.Start(second);
                 //await delayTimer.WaitForEnd();
                 // while (!delayTimer.IsOver())
@@ -290,7 +290,7 @@ namespace PBBox
             return Do(async ()=>{
                 int times = 0;
                 //delayTimer.UseUnscaleTime = useUnscaleTime;
-                delayTimer.ChangeClock(useUnscaleTime ? Clocks.GameUnscaleTime : Clocks.GameTime);
+                delayTimer.ChangeClock(useUnscaleTime ? Clocks.UnityUnscaleTime : Clocks.GameTime);
         
                 while (canLoop(times) && isActing)
                 {

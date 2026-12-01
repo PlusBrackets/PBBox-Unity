@@ -11,7 +11,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Timeline;
 using UnityEngine.Playables;
-using PBBox.Collections;
+using PBBox.Core.Collections;
 
 namespace PBBox.Timeline
 {

@@ -8,8 +8,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using PBBox.Core.Singletons;
+using PBBox.Core.Utils;
 
-namespace PBBox.View
+namespace PBBox.Core.Views
 {
     using ControllerFactoryHandler = Func<string, IViewFactory, IController>;
 

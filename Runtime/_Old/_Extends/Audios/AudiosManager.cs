@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using PBBox.Core.Singletons.Unity;
+using PBBox.Core.AssetManagement;
 
 namespace PBBox
 {

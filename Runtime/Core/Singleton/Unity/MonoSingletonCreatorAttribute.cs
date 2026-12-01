@@ -1,13 +1,12 @@
-#if UNITY_5_3_OR_NEWER
 /*--------------------------------------------------------
- *Copyright (c) 2016-2022 PlusBrackets
- *@update: 2022.12.12
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
+#if UNITY_5_3_OR_NEWER
 using System;
 using UnityEngine;
 
-namespace PBBox
+namespace PBBox.Core.Singletons.Unity
 {
     /// <summary>
     /// 创建Unity脚本的的单例

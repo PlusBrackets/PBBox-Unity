@@ -1,14 +1,12 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2026 PlusBrackets
- *@update: 2026.11.07
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
-
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
-namespace PBBox.AssetManagement
+namespace PBBox.Core.AssetManagement
 {
     internal sealed partial class AssetManager : IAssetLoaderManager
     {

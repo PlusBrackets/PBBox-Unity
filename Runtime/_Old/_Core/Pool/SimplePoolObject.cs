@@ -4,7 +4,7 @@
  *@author: PlusBrackets
  --------------------------------------------------------*/
 using System;
-using PBBox.Properties;
+using PBBox.Core.Timing;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -76,7 +76,7 @@ namespace PBBox
                 m_UseUnscaledTime = value;
                 if (_lifeTimer != null)
                 {
-                    _lifeTimer.ChangeClock(m_UseUnscaledTime ? Clocks.GameUnscaleTime : Clocks.GameTime);
+                    _lifeTimer.ChangeClock(m_UseUnscaledTime ? Clocks.UnityUnscaleTime : Clocks.GameTime);
                 }
             }
         }
@@ -129,7 +129,7 @@ namespace PBBox
             m_IsInRecycle = false;
             if (lifeTime >= 0f)
             {
-                _lifeTimer.ChangeClock(m_UseUnscaledTime ? Clocks.GameUnscaleTime : Clocks.GameTime);
+                _lifeTimer.ChangeClock(m_UseUnscaledTime ? Clocks.UnityUnscaleTime : Clocks.GameTime);
                 _lifeTimer.Start(lifeTime);
             }
 

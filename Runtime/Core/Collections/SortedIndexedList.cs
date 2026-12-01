@@ -1,16 +1,14 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2026 PlusBrackets
- *@update: 2026.11.12
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
-using PBBox.Collections;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Collections;
 
-namespace PBBox.Collections
+namespace PBBox.Core.Collections
 {
     /// <summary>
     /// <para>有序的索引列表集合</para>

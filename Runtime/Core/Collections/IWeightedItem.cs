@@ -1,11 +1,9 @@
 /*--------------------------------------------------------
- *Copyright (c) 2022 PlusBrackets
- *@update: 2022.03.29
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
-using System.Collections.Generic;
 
-namespace PBBox.Collections
+namespace PBBox.Core.Collections
 {
     /// <summary>
     /// 加权项

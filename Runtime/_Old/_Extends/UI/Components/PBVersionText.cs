@@ -7,6 +7,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
+using PBBox.Core.Events.Unity;
 
 namespace PBBox.UI
 {
@@ -16,14 +17,14 @@ namespace PBBox.UI
     public sealed class PBVersionText : MonoBehaviour
     {
         [SerializeField]
-        UEvent_String m_OnGetVersion;
-        public UEvent_String onGetVersion
+        UnityEvent_String m_OnGetVersion;
+        public UnityEvent_String onGetVersion
         {
             get
             {
                 if (m_OnGetVersion == null)
                 {
-                    m_OnGetVersion = new UEvent_String();
+                    m_OnGetVersion = new UnityEvent_String();
                 }
                 return m_OnGetVersion;
             }

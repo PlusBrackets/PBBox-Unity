@@ -6,7 +6,7 @@
 using System;
 using System.Threading.Tasks;
 
-namespace PBBox.View
+namespace PBBox.Core.Views
 {
     /// <summary>
     /// 控制器接口

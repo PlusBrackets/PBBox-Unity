@@ -1,7 +1,13 @@
+/*--------------------------------------------------------
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
+ --------------------------------------------------------*/
+#if UNITY_5_3_OR_NEWER
 using System.Threading.Tasks;
 using UnityEngine;
+using PBBox.Core.AssetManagement;
 
-namespace PBBox.View
+namespace PBBox.Core.Views.Unity
 {
     /// <summary>
     /// Prefab视图工厂类，用于创建和管理Prefab视图。
@@ -82,3 +88,4 @@ namespace PBBox.View
         }
     }
 }
+#endif

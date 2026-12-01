@@ -1,11 +1,10 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2022 PlusBrackets
- *@update: 2022.12.12
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
 
-namespace PBBox
+namespace PBBox.Core.Singletons
 {
     /// <summary>
     /// 自定义单例的销毁

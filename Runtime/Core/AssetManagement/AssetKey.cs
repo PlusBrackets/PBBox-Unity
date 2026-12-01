@@ -1,12 +1,11 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2026 PlusBrackets
- *@update: 2026.11.08
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-namespace PBBox
+namespace PBBox.Core.AssetManagement
 {
     [System.Serializable]
     public struct AssetKey

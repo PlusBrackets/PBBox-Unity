@@ -8,7 +8,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace PBBox.Collections
+namespace PBBox.Core.Collections
 {
     /// <summary>
     /// Content添加了SerializeReference特性的WeightedItem

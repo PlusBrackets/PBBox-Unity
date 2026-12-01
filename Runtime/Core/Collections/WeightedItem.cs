@@ -1,13 +1,11 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2023 PlusBrackets
- *@update: 2023.04.21
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
-using System.Collections;
 using System.Collections.Generic;
 
-namespace PBBox.Collections
+namespace PBBox.Core.Collections
 {
     /// <summary>
     /// 带权重的项，一般用于权重随机

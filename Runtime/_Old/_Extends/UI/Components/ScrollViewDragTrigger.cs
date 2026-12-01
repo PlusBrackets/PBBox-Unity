@@ -17,7 +17,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using UnityEngine.Events;
-using PBBox.Properties;
+using PBBox.Core.Timing;
 
 namespace PBBox.UI
 {
@@ -33,7 +33,7 @@ namespace PBBox.UI
         {
             public bool isReady { get; internal set; } = false;
             public float outDistance { get; internal set; } = 0f;
-            internal Timer holdTimer = new Timer(Clocks.GameUnscaleTime);
+            internal Timer holdTimer = new Timer(Clocks.UnityUnscaleTime);
             public float passedTime => (float)holdTimer.Elapsed;
             public bool isDragging{get; internal set;} = false;
         }

@@ -1,12 +1,10 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2023 PlusBrackets
- *@update: 2023.04.21
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
-using System.Collections;
 using System.Collections.Generic;
 
-namespace PBBox.Collections
+namespace PBBox.Core.Collections
 {
     public interface IKeyValueEntry<TKey, TValue>
     {

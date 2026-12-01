@@ -1,7 +1,6 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2025 PlusBrackets
- *@update: 2025.06.19
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 namespace PBBox
 {

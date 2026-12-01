@@ -1,6 +1,11 @@
+/*--------------------------------------------------------
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
+ --------------------------------------------------------*/
+#if UNITY_5_3_OR_NEWER
 using UnityEngine;
 
-namespace PBBox.View
+namespace PBBox.Core.Views.Unity
 {
     /// <summary>
     /// 基础的MonoBehaviour视图类，继承自MonoBehaviour并实现IView接口。
@@ -66,3 +71,4 @@ namespace PBBox.View
         }
     }
 }
+#endif

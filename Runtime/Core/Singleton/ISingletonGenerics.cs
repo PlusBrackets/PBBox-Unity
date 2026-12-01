@@ -1,11 +1,10 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2025 PlusBrackets
- *@update: 2025.05.06
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
 
-namespace PBBox
+namespace PBBox.Core.Singletons
 {
     /// <summary>
     /// 单例接口，继承ISingleton<T>可以使用单例模式
@@ -49,7 +48,7 @@ namespace PBBox
             //? 不由这里处理UnityObject的Destroy问题，应保证GameObject的Destroy和单例的生命周期一致
             return s_Instance.IsValueCreated;
         }
-        
+
         /// <summary>
         /// 获取单例的具体类型
         /// </summary>
@@ -140,7 +139,7 @@ namespace PBBox
             {
                 Destroy();
             }
-            if(newInstance == null)
+            if (newInstance == null)
             {
                 return;
             }

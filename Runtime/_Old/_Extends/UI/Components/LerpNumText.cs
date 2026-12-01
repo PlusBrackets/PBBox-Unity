@@ -10,7 +10,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using PBBox;
-using PBBox.Properties;
+using PBBox.Core.Timing;
 
 namespace PBBox.UI
 {
@@ -37,7 +37,7 @@ namespace PBBox.UI
             {
                 if (timer != null)
                 {
-                    timer.ChangeClock(useUnscaleTime? Clocks.GameUnscaleTime : Clocks.GameTime);
+                    timer.ChangeClock(useUnscaleTime? Clocks.UnityUnscaleTime : Clocks.GameTime);
                 }
                 m_UseUnscaleTime = value;
             }
@@ -118,7 +118,7 @@ namespace PBBox.UI
                 if (timer == null)
                 {
                     //timer = new GameDualityTimer(useUnscaleTime);
-                    timer = new Timer(useUnscaleTime ? Clocks.GameUnscaleTime : Clocks.GameTime);
+                    timer = new Timer(useUnscaleTime ? Clocks.UnityUnscaleTime : Clocks.GameTime);
                 }
                 //m_ShowingAnim = StartCoroutine(WaitForLerpNum());
                 this.StartCoroutine(ref m_ShowingAnim, WaitForLerpNum());

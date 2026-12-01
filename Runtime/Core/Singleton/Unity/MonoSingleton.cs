@@ -1,12 +1,11 @@
-#if UNITY_5_3_OR_NEWER
 /*--------------------------------------------------------
- *Copyright (c) 2016-2023 PlusBrackets
- *@update: 2023.02.16
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
+#if UNITY_5_3_OR_NEWER
 using UnityEngine;
 
-namespace PBBox
+namespace PBBox.Core.Singletons.Unity
 {
     /// <summary>
     /// Unity脚本单例基类，需要搭配MonoSingletonCreatorAttribute和MonoSingletonDestroyAttribute使用

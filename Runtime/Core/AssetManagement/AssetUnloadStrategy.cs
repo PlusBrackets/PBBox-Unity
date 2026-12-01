@@ -1,10 +1,8 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2026 PlusBrackets
- *@update: 2026.11.06
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
-
-namespace PBBox.AssetManagement
+namespace PBBox.Core.AssetManagement
 {
     [System.Serializable]
     public struct AssetUnloadStrategy

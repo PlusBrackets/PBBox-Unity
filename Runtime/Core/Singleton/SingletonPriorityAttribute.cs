@@ -1,11 +1,10 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2025 PlusBrackets
- *@update: 2025.05.02
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
 
-namespace PBBox
+namespace PBBox.Core.Singletons
 {
     /// <summary>
     /// 单例优先级特性

@@ -1,8 +1,14 @@
+/*--------------------------------------------------------
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
+ --------------------------------------------------------*/
 #if UNITY_5_3_OR_NEWER && UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
+using PBBox.Core.Singletons;
+using PBBox.Core.Utils;
 
 namespace PBBox.SourceGenerate
 {
@@ -12,7 +18,7 @@ namespace PBBox.SourceGenerate
         private static CodeItem[] _GenPBBoxRegister_Singleton()
         {
             StringBuilder sb = new StringBuilder();
-            BeginGenericContent(sb, "PBBoxRegister");
+            BeginGenericContent(sb, "PBBoxRegister", new string[] { "PBBox.Core.Singletons" });
             //Contents
             sb.AppendLine(@"
         static partial void RegisterSingletons()
@@ -107,7 +113,7 @@ namespace PBBox.SourceGenerate
             //ISingleton<SingleModulueTest.ITestModuleA>.SetInstanceType(Type.GetType(""SingleModulueTest + TestModuleA, Assembly - CSharp""));
             //ISingleton<SingleModulueTest.TestSingleton3>.SetInstanceType<SingleModulueTest.TestSingleton4>();
             //ISingleton<PBBox.IAssetManager>.SetInstanceType(Type.GetType(""PBBox.AssetManager2, PBBox""));
-            //ISingleton<PBBox.IEventManager>.SetInstanceType<PBBox.EventPool>();
+            //ISingleton<PBBox.IEventManager>.SetInstanceType<PBBox.Core.EventsPool>();
             //ISingleton.SetInstanceType(Type.GetType(""PBBox.UnityLifecycleReference, PBBox""), Type.GetType(""PBBox.UnityLifecycleReference, PBBox""));
             //ISingleton<PBBox.View.IViewManager>.SetInstanceType(Type.GetType(""PBBox.ViewManager, PBBox""));
 

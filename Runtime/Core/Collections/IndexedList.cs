@@ -1,14 +1,13 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2026 PlusBrackets
- *@update: 2026.11.12
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace PBBox.Collections
+namespace PBBox.Core.Collections
 {
     /// <summary>
     /// <para>带索引优化的列表，当元素数量超过一定阈值时，会自动维护索引以加快查找速度和删除速度，同时支持有序和无序两种模式。</para>

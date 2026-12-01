@@ -4,7 +4,7 @@
  *@author: PlusBrackets
  --------------------------------------------------------*/
 
-namespace PBBox.View
+namespace PBBox.Core.Views
 {
     /// <summary>
     /// 视图接口

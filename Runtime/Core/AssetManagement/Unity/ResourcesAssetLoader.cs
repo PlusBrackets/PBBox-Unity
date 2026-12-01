@@ -1,15 +1,14 @@
-#if UNITY_5_3_OR_NEWER
 /*--------------------------------------------------------
- *Copyright (c) 2016-2025 PlusBrackets
- *@update: 2025.06.03
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
+#if UNITY_5_3_OR_NEWER
 using System.Collections.Generic;
 using System.Collections;
 using System.Threading.Tasks;
 using UnityEngine;
 
-namespace PBBox.AssetManagement
+namespace PBBox.Core.AssetManagement.Unity
 {
     [AssetLoaderAssign(AssetLoadType.Resources, -1)]
     public class ResourcesAssetLoader : AssetLoaderBase

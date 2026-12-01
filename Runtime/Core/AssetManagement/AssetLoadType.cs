@@ -1,13 +1,12 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2025 PlusBrackets
- *@update: 2025.06.04
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-namespace PBBox
+namespace PBBox.Core.AssetManagement
 {
     /// <summary>
     /// 资源加载类型

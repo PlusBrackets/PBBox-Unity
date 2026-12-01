@@ -1,13 +1,12 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2025 PlusBrackets
- *@update: 2025.06.01
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System.Threading.Tasks;
 using System;
 using System.Collections.Generic;
 
-namespace PBBox.AssetManagement
+namespace PBBox.Core.AssetManagement
 {
 
     public interface IAssetLoader

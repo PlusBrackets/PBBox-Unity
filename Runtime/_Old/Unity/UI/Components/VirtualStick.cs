@@ -10,6 +10,8 @@ using UnityEngine.EventSystems;
 using PBBox.Unity.Input;
 using UnityEngine.Events;
 using System;
+using PBBox.Core.Events;
+using PBBox.Core;
 
 namespace PBBox.Unity.UI
 {
@@ -95,7 +97,7 @@ namespace PBBox.Unity.UI
             if (m_DragInterruptChecker != null)
             {
                 //LogicUpdater.Attach(this);
-                 _onUpdateSubscription = PBEvents.OnFrameUpdate.Subscribe(OnUpdate);
+                 _onUpdateSubscription = GlobalEvents.OnFrameUpdate.Subscribe(OnUpdate);
             }
         }
 

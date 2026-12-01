@@ -1,12 +1,10 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2026 PlusBrackets
- *@update: 2026.11.07
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
-
 using System;
 
-namespace PBBox.AssetManagement
+namespace PBBox.Core.AssetManagement
 {
     /// <summary>
     /// 资源加载器管理器接口
