@@ -32,8 +32,22 @@ namespace PBBox.Core.Timing
     /// </summary>
     public class Clock : IClock, IUpdatableClock
     {
+        private double _previous;
         private double _now;
+        private double _delta;
+
+        /// <summary>
+        /// 上一次更新时间。
+        /// </summary>
+        public double Previous => _previous;
         public double Now => _now;
+        /// <summary>
+        /// 间隔时间，即当前时间与上一次更新时间的差值。
+        /// </summary>
+        public double Delta => _delta;
+        /// <summary>
+        /// 当时钟的时间被更新时触发，参数为新的时间和时间增量。
+        /// </summary>
         public event Action<double, double> OnTimeUpdated;
 
         public Clock(double initialTime = 0)
@@ -44,15 +58,18 @@ namespace PBBox.Core.Timing
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Update(double newTime)
         {
-            double previous = _now;
+            _previous = _now;
             _now = newTime;
-            OnTimeUpdated?.Invoke(_now, newTime - previous);
+            _delta = _now - _previous;
+            OnTimeUpdated?.Invoke(_now, _delta);
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Advance(double delta)
         {
+            _previous = _now;
             _now += delta;
+            _delta = delta;
             OnTimeUpdated?.Invoke(_now, delta);
         }
     }

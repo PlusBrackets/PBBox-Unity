@@ -192,7 +192,7 @@ namespace PBBox.Core.Pooling
             {
                 _onDestroy?.Invoke(obj);
 #if UNITY_EDITOR || PB_TEST_LOG
-                Log.Warning($"Object pool reached max size of {_listMaxSize + 1}. Object will not be added to the pool.", nameof(ObjectPool<T>), Log.PBBoxLoggerName);
+                Log.Warning($"Object pool reached max size of {_listMaxSize + 1}. Object will not be added to the pool<{typeof(T).Name}>.", nameof(ObjectPool<T>), Log.PBBoxLoggerName);
 #endif
             }
         }
@@ -206,7 +206,7 @@ namespace PBBox.Core.Pooling
             }
             else
             {
-                Log.Error($"Object of type {obj.GetType()} cannot be returned to this pool.", nameof(ObjectPool<T>), Log.PBBoxLoggerName);
+                Log.Error($"Object of type {obj.GetType()} cannot be returned to this pool<{typeof(T).Name}>.", nameof(ObjectPool<T>), Log.PBBoxLoggerName);
             }
             
         }
@@ -250,7 +250,7 @@ namespace PBBox.Core.Pooling
             if (destroyedCount > 0)
             {
                 _pool.RemoveRange(0, destroyedCount);
-                Log.Debug($"Trimmed {destroyedCount} expired objects from the pool.", "ObjectPool", Log.PBBoxLoggerName);
+                Log.Debug($"Trimmed {destroyedCount} expired objects from the pool<{typeof(T).Name}>.", nameof(ObjectPool<T>), Log.PBBoxLoggerName);
             }
             return destroyedCount;
         }

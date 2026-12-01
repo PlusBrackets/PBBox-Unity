@@ -18,8 +18,6 @@ namespace PBBox.Core.Pooling
 #endif
     public static partial class ObjectPoolHelper
     {
-        // 自动修剪过期对象时轮询所有注册的对象池一圈的最小时间间隔
-        private const float AUTO_TRIM_ROUND_INTERVAL = 300f;
 
         private static IndexedList<IIdleExpiringObjectPool> _autoTrimPools = new IndexedList<IIdleExpiringObjectPool>(keepOrderly: false);
         private static double _lastAutoTrimTime = 0;
@@ -28,6 +26,10 @@ namespace PBBox.Core.Pooling
 
         public static float DefaultIdleTimeout { get; set; } = 600f;
         public static float? DefaultTrimMaxDestroyRatio { get; set; } = 0.3f;
+        /// <summary>
+        /// 自动修剪过期对象时轮询所有注册的对象池一圈的最小时间间隔
+        /// </summary>
+        public static float AutoTrimRoundMinInterval { get; set;} = 300f;
 
         /// <summary>
         /// 注册一个对象池以启用自动修剪过期对象。
@@ -92,7 +94,7 @@ namespace PBBox.Core.Pooling
                 return;
             }
             // 计算下一个需要修剪的池的间隔
-            float interval = AUTO_TRIM_ROUND_INTERVAL / poolCount;
+            float interval = AutoTrimRoundMinInterval / poolCount;
             double now = Clocks.StopwatchCached.Now;
             if (now - _lastAutoTrimTime < interval)
             {
@@ -108,7 +110,7 @@ namespace PBBox.Core.Pooling
                 if (pool != null)
                 {
                     int maxDestroyCount = pool.TrimMaxDestroyCount;
-                    int destroyed = pool.TrimExpired(maxDestroyCount);
+                    pool.TrimExpired(maxDestroyCount);
                     _autoTrimPoolIndex = i;
                     // 每次Tick只修剪一个对象池
                     break;

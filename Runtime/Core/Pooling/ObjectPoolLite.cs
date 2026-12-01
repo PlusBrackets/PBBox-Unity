@@ -79,7 +79,7 @@ namespace PBBox.Core.Pooling
 
         void IObjectPool.PreCreate(int count)
         {
-            Log.Error("ObjectPoolLite does not support pre-creating objects.", nameof(ObjectPoolLite<T>), Log.PBBoxLoggerName);
+            Log.Error($"ObjectPoolLite<{typeof(T).Name}> does not support pre-creating objects.", nameof(ObjectPoolLite<T>), Log.PBBoxLoggerName);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -113,7 +113,7 @@ namespace PBBox.Core.Pooling
         {
             if (!TryReturn(obj))
             {
-                Log.Warning($"Object pool reached max size of {_listMaxSize + 1}. Object will not be added to the pool.", nameof(ObjectPoolLite<T>), Log.PBBoxLoggerName);
+                Log.Warning($"Object pool reached max size of {_listMaxSize + 1}. Object will not be added to the pool<{typeof(T).Name}>.", nameof(ObjectPoolLite<T>), Log.PBBoxLoggerName);
             }
         }
 
@@ -142,7 +142,7 @@ namespace PBBox.Core.Pooling
             }
             else
             {
-                Log.Error($"Object of type {obj.GetType()} cannot be returned to this pool.", nameof(ObjectPoolLite<T>), Log.PBBoxLoggerName);
+                Log.Error($"Object of type {obj.GetType()} cannot be returned to this pool<{typeof(T).Name}>.", nameof(ObjectPoolLite<T>), Log.PBBoxLoggerName);
             }
         }
     }
