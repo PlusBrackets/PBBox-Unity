@@ -5,21 +5,9 @@
  --------------------------------------------------------*/
 namespace PBBox
 {
-    ///// <summary>
-    ///// 单例生命周期，单例创建或销毁时会触发调用对应函数
-    ///// </summary>
-    //public interface ISingletonLifecycle
-    //{
-    //    /// <summary>
-    //    /// 单例创建时调用
-    //    /// </summary>
-    //    void OnCreateAsSingleton();
-    //    /// <summary>
-    //    /// 单例销毁时调用
-    //    /// </summary>
-    //    void OnDestroyAsSingleton();
-    //}
-
+    /// <summary>
+    /// 单例创建处理接口
+    /// </summary>
     public interface ISingletonCreateHandler
     {
         /// <summary>
@@ -28,6 +16,9 @@ namespace PBBox
         void OnCreateAsSingleton();
     }
 
+    /// <summary>
+    /// 单例销毁处理接口
+    /// </summary>
     public interface ISingletonDestroyHandler
     {
         /// <summary>

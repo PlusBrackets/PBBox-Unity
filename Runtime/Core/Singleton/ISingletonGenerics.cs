@@ -4,12 +4,6 @@
  *@author: PlusBrackets
  --------------------------------------------------------*/
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
-using System.Runtime.CompilerServices;
-using System.Threading;
-using UnityEngine.PlayerLoop;
 
 namespace PBBox
 {
@@ -20,22 +14,20 @@ namespace PBBox
     /// 不支持同一个类继承多个ISingleton<T>，可能会有冲突
     /// </summary>
     /// <typeparam name="T"></typeparam>
-
     public interface ISingleton<T> : ISingleton where T : class, ISingleton
     {
         protected static Lazy<T> s_Instance = new Lazy<T>(CreateInstance);
         protected static Type s_InstanceType;
-        //private static readonly object s_Locker = new object();
 
         public static event Action OnCreateEvent;
         public static event Action OnDestroyEvent;
+
         /// <summary>
         /// 获取Instance，若无则创建
         /// </summary>
-
-        public static T Instance => s_Instance.Value;//GetInstance();
+        public static T Instance => s_Instance.Value;
         /// <summary>
-        /// 直接访问Instance，不进行HasInstance判定
+        /// 如果实例已创建，则返回实例，否则返回null
         /// </summary>
         public static T InstanceRaw => s_Instance.IsValueCreated ? s_Instance.Value : null;
 
@@ -45,14 +37,19 @@ namespace PBBox
         /// <returns></returns>
         public static T GetInstance()
         {
-            //if (!HasInstance())
-            //{
-            //    Create();
-            //}
-            //return Volatile.Read(ref s_Instance);
             return s_Instance.Value;
         }
 
+        /// <summary>
+        /// 检查是否有单例实例，不会触发创建
+        /// </summary>
+        /// <returns></returns>
+        public static bool HasInstance()
+        {
+            //? 不由这里处理UnityObject的Destroy问题，应保证GameObject的Destroy和单例的生命周期一致
+            return s_Instance.IsValueCreated;
+        }
+        
         /// <summary>
         /// 获取单例的具体类型
         /// </summary>
@@ -64,24 +61,6 @@ namespace PBBox
                 s_InstanceType = typeof(T);
             }
             return s_InstanceType;
-        }
-
-        /// <summary>
-        /// 检查是否有单例实例，不会触发创建
-        /// </summary>
-        /// <returns></returns>
-        public static bool HasInstance()
-        {
-            return s_Instance.IsValueCreated;
-            //? 不由这里处理UnityObject的Destroy问题，应保证GameObject的Destroy和单例的生命周期一致
-//            bool hasInstance = s_Instance.IsValueCreated;
-//#if UNITY_5_3_OR_NEWER
-//            if (hasInstance && s_Instance.Value is UnityEngine.Object uObj)
-//            {
-//                return uObj != null;
-//            }
-//#endif
-//            return hasInstance;
         }
 
         private static T CreateInstance()
@@ -129,7 +108,7 @@ namespace PBBox
         }
 
         /// <summary>
-        /// 销毁单例，若需要做特殊处理，可以使用ISingletonLifecycle或CustomSingletonDestroyerAttribute进行处理。
+        /// 销毁单例，若需要做特殊处理，可以使用ISingletonDestroyHandler或CustomSingletonDestroyerAttribute进行处理。
         /// </summary>
         public static void Destroy()
         {
