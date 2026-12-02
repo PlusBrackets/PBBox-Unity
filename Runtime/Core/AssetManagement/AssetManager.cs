@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using PBBox.Core.Events;
 using PBBox.Core.Singletons;
+using PBBox.Core.Timing;
 
 namespace PBBox.Core.AssetManagement
 {
@@ -25,7 +26,7 @@ namespace PBBox.Core.AssetManagement
         /// <summary>
         /// 上一次卸载更新的时间（毫秒）
         /// </summary>
-        private long _lastUnloadUpdateTimeMs = 0;
+        private double _lastUnloadUpdateTimeSec = 0;
         private EventSubscription _updateSubscription;
 
         void ISingletonCreateHandler.OnCreateAsSingleton()
@@ -75,12 +76,12 @@ namespace PBBox.Core.AssetManagement
             }
         }
 
-        public IList<TAsset> AcquireAssets<TAsset>(string key, int loadType) where TAsset : class
+        public IList<TAsset> AcquireAssetList<TAsset>(string key, int loadType) where TAsset : class
         {
             var loader = GetLoader(key, loadType);
             if (loader != null)
             {
-                return loader.AcquireAssets<TAsset>();
+                return loader.AcquireAssetList<TAsset>();
             }
             else
             {
@@ -103,12 +104,12 @@ namespace PBBox.Core.AssetManagement
             }
         }
 
-        public Task<IList<TAsset>> AcquireAssetsAsync<TAsset>(string key, int loadType, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
+        public Task<IList<TAsset>> AcquireAssetListAsync<TAsset>(string key, int loadType, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
         {
             var loader = GetLoader(key, loadType);
             if (loader != null)
             {
-                return loader.AcquireAssetsAsync<TAsset>(onFinish, onLoadOne);
+                return loader.AcquireAssetListAsync<TAsset>(onFinish, onLoadOne);
             }
             else
             {
@@ -123,9 +124,9 @@ namespace PBBox.Core.AssetManagement
             if (loader != null)
             {
                 // 检查传入的asset是否与loader中加载的资源一致
-                if (loader.GetCachedAsset() as TAsset != asset)
+                if (loader.CachedAsset as TAsset != asset)
                 {
-                    Log.Error($"The asset provided for release does not match the loaded asset for key '{key}'. Loader asset Type: {loader.GetCachedAsset()?.GetType().Name}, Provided asset Type: {asset?.GetType().Name}", nameof(IAssetManager), Log.PBBoxLoggerName);
+                    Log.Error($"The asset provided for release does not match the loaded asset for key '{key}'. Loader asset Type: {loader.CachedAsset?.GetType().Name}, Provided asset Type: {asset?.GetType().Name}", nameof(IAssetManager), Log.PBBoxLoggerName);
                     return;
                 }
                 asset = null;
@@ -223,9 +224,9 @@ namespace PBBox.Core.AssetManagement
 
         private void OnUpdate(in FrameUpdateEvent ev)
         {
-            var currentTimeMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var currentTimeSec = Clocks.StopwatchCached.Now;
             _curUnloadedAssetCountOnFrame = 0;
-            if (currentTimeMs - _lastUnloadUpdateTimeMs < UnloadStrategy.IntervalMs)
+            if (currentTimeSec - _lastUnloadUpdateTimeSec < UnloadStrategy.IntervalSec)
             {
                 //未到更新间隔，跳过本次卸载
                 return;
@@ -240,7 +241,7 @@ namespace PBBox.Core.AssetManagement
                         _removePendingUnloadList.Add(loader);
                         continue;
                     }
-                    if (loader.IsLoading || loader.LastReleaseTimeMs + UnloadStrategy.DelayMs > currentTimeMs)
+                    if (loader.IsLoading || loader.LastReleaseTime + UnloadStrategy.DelaySec > currentTimeSec)
                     {
                         //资源正在加载 或未到卸载时机，跳过卸载等待下次
                         continue;
@@ -265,11 +266,11 @@ namespace PBBox.Core.AssetManagement
             if (IsUnloadMaxCountReached() && _pendingUnloadList.Count > 0)
             {
                 //超过最大卸载数量，且仍有待卸载资源，使下次卸载在下一帧立即进行
-                _lastUnloadUpdateTimeMs = 0;
+                _lastUnloadUpdateTimeSec = 0;
             }
             else
             {
-                _lastUnloadUpdateTimeMs = currentTimeMs;
+                _lastUnloadUpdateTimeSec = currentTimeSec;
             }
         }
     }

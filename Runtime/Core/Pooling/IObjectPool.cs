@@ -2,14 +2,28 @@
 // Copyright (c) 2016-2026 PlusBrackets
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
+using System;
 using PBBox.Core.Timing;
 
 namespace PBBox.Core.Pooling
 {
     /// <summary>
+    /// 对象池持有者接口，一般用于池中对象创建时反向持有对象池的引用
+    /// </summary>
+    public interface IObjectPoolHolder
+    {
+        /// <summary>
+        /// 一般作为池化对象创建时传入池，当池被销毁时通常传入空对象
+        /// </summary>
+        /// <param name="pool"></param>
+        /// <param name="rentedObject"></param>
+        void BindPool(IObjectPool pool, object rentedObject);
+    }
+
+    /// <summary>
     /// 对象池中对象被租用时的处理接口
     /// </summary>
-    public interface IPoolObjectOnRentHandler
+    public interface IPoolRentHandler
     {
         /// <summary>
         /// 当对象从对象池中被租用时调用
@@ -20,7 +34,7 @@ namespace PBBox.Core.Pooling
     /// <summary>
     /// 对象池中对象被归还时的处理接口
     /// </summary>
-    public interface IPoolObjectOnReturnHandler
+    public interface IPoolReturnHandler
     {
         /// <summary>
         /// 当对象被归还到对象池中时调用
@@ -44,19 +58,25 @@ namespace PBBox.Core.Pooling
         /// </summary>
         /// <param name="obj"></param>
         void Return(T obj);
+        /// <summary>
+        /// 预创建指定数量的对象
+        /// </summary>
+        /// <param name="count"></param>
+        void PreCreate(int count, Action<T> onPreCreate = null);
     }
 
     /// <summary>
     /// 对象池接口，定义了对象池的基本操作
     /// </summary>
-    public interface IObjectPool
+    public interface IObjectPool : IDisposable
     {
+        bool IsDisposed { get; }
         /// <summary>
         /// 获取对象池中当前可用对象的数量
         /// </summary>
         int Count { get; }
         /// <summary>
-        /// 预创建指定数量的对象并放入对象池中
+        /// 预创建指定数量的对象
         /// </summary>
         /// <param name="count"></param>
         void PreCreate(int count);
@@ -74,7 +94,7 @@ namespace PBBox.Core.Pooling
     /// <summary>
     /// 支持空闲对象过期的对象池
     /// </summary>
-    public interface IIdleExpiringObjectPool
+    public interface ITimeoutCleanupPool
     {
         /// <summary>
         /// 计算对象过期时间使用的时钟
@@ -84,15 +104,18 @@ namespace PBBox.Core.Pooling
         /// 池中对象的空闲超时时间，超过该时间未被使用的对象将被视为过期
         /// </summary>
         float IdleTimeout { get; }
-        int TrimMaxDestroyCount { get; }
+        /// <summary>
+        /// 获取每次清理过期对象时允许销毁的最大对象数量
+        /// </summary>
+        int ClearExpiredMaxDestroyCount { get; }
         /// <summary>
         /// 是否开启自动修剪过期对象。
         /// </summary>
-        bool IsRegisterAutoTrimExpired { get; protected internal set; }
+        bool IsRegisteredAutoClearn { get; protected internal set; }
         /// <summary>
         /// 修剪对象池中已过期的对象，最多销毁指定数量的对象，小于等于0表示不限制
         /// </summary>
         /// <param name="maxDestroyCount"></param>
-        int TrimExpired(int maxDestroyCount = int.MaxValue);
+        int ClearExpired(int maxDestroyCount = int.MaxValue);
     }
 }

@@ -29,7 +29,7 @@ namespace PBBox.Core.AssetManagement
         /// <param name="key"></param>
         /// <param name="loadType"></param>
         /// <returns></returns>
-        IList<TAsset> AcquireAssets<TAsset>(string key, int loadType = (int)AssetLoadType.Default) where TAsset : class;
+        IList<TAsset> AcquireAssetList<TAsset>(string key, int loadType = (int)AssetLoadType.Default) where TAsset : class;
 
         /// <summary>
         /// 异步获取Asset并增加引用次数，如果未加载则先加载再返回
@@ -48,7 +48,7 @@ namespace PBBox.Core.AssetManagement
         /// <param name="loadType"></param>
         /// <param name="onFinish"></param>
         /// <returns></returns>
-        Task<IList<TAsset>> AcquireAssetsAsync<TAsset>(string key, int loadType = (int)AssetLoadType.Default, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class;
+        Task<IList<TAsset>> AcquireAssetListAsync<TAsset>(string key, int loadType = (int)AssetLoadType.Default, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class;
 
 
         /// <summary>

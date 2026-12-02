@@ -59,7 +59,7 @@ namespace PBBox.Core.Views.Unity
         {
             //var assetPath = string.IsNullOrEmpty(AssetPath) ? Id : AssetPath;
             //m_AssetHandle = new AssetLoadHandle(assetPath, LoaderTypes);
-            if(m_AssetHandle.IsVaild())
+            if(m_AssetHandle.Asset != null)
             {
                 // 如果已经加载过了，就不需要再次加载
                 return true;

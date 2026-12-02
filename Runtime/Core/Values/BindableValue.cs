@@ -16,7 +16,7 @@ namespace PBBox.Core.Values
     [Sirenix.OdinInspector.InlineProperty]
 #endif
     [Serializable]
-    public sealed class BindableValue<T> : IPoolObjectOnReturnHandler, IEventSubject, IEventPublisher, IValueHolder
+    public sealed class BindableValue<T> : IPoolReturnHandler, IEventSubject, IEventPublisher, IValueHolder
     {
 
 #if ODIN_INSPECTOR
@@ -180,7 +180,7 @@ namespace PBBox.Core.Values
         }
 
 
-        void IPoolObjectOnReturnHandler.OnReturnToPool()
+        void IPoolReturnHandler.OnReturnToPool()
         {
             _value = default;
             _onChangedNoParam = null;

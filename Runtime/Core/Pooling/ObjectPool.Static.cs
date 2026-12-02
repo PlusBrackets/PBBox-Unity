@@ -13,43 +13,52 @@ using Unity.Scripting.LifecycleManagement;
 
 namespace PBBox.Core.Pooling
 {
+    /// <summary>
+    /// 对象池辅助类，提供对象池的自动修剪和工厂方法。
+    /// </summary>
 #if UNITY_5_3_OR_NEWER
     [AutoStaticsCleanup]
 #endif
-    public static partial class ObjectPoolHelper
+    public static partial class ObjectPool
     {
 
-        private static IndexedList<IIdleExpiringObjectPool> _autoTrimPools = new IndexedList<IIdleExpiringObjectPool>(keepOrderly: false);
-        private static double _lastAutoTrimTime = 0;
-        private static int _autoTrimPoolIndex = 0;
+        private static IndexedList<ITimeoutCleanupPool> _autoTrimPools = new IndexedList<ITimeoutCleanupPool>(keepOrderly: false);
+        private static double _lastAutoCleanupTime = 0;
+        private static int _autoCleanupPoolIndex = 0;
         private static EventSubscription _updateSubscription;
 
+        /// <summary>
+        /// 默认的空闲对象超时时间，超过该时间未被使用的对象将被视为过期，调用ObjectPool创建时有效
+        /// </summary>
         public static float DefaultIdleTimeout { get; set; } = 600f;
-        public static float? DefaultTrimMaxDestroyRatio { get; set; } = 0.3f;
+        /// <summary>
+        /// 默认的空闲对象过期后允许销毁的最大比例，调用ObjectPool创建时有效
+        /// </summary>
+        public static float? DefaultExpriedMaxDestroyRatio { get; set; } = 0.3f;
         /// <summary>
         /// 自动修剪过期对象时轮询所有注册的对象池一圈的最小时间间隔
         /// </summary>
-        public static float AutoTrimRoundMinInterval { get; set;} = 300f;
+        public static float AutoClearRoundMinInterval { get; set;} = 300f;
 
         /// <summary>
         /// 注册一个对象池以启用自动修剪过期对象。
         /// </summary>
         /// <param name="pool"></param>
         /// <returns></returns>
-        public static bool RegisterAutoTrimExpried(IIdleExpiringObjectPool pool)
+        public static bool RegisterAutoTrimExpried(ITimeoutCleanupPool pool)
         {
-            if (pool.IsRegisterAutoTrimExpired)
+            if (pool.IsRegisteredAutoClearn)
             {
                 // 如果对象池已经开启了自动修剪过期对象，则无需再次注册
                 return false;
             }
             if (_autoTrimPools.TryAdd(pool))
             {
-                pool.IsRegisterAutoTrimExpired = true;
+                pool.IsRegisteredAutoClearn = true;
                 if (!_updateSubscription.IsValid)
                 {
-                    _lastAutoTrimTime = 0;
-                    _autoTrimPoolIndex = 0;
+                    _lastAutoCleanupTime = 0;
+                    _autoCleanupPoolIndex = 0;
 #if UNITY_5_3_OR_NEWER
                     _updateSubscription = GlobalEvents.OnUnityLateUpdate.Subscribe(Update, 100);
 #else
@@ -67,16 +76,16 @@ namespace PBBox.Core.Pooling
         /// </summary>
         /// <param name="pool"></param>
         /// <returns></returns>
-        public static bool UnregisterAutoTrimExpried(IIdleExpiringObjectPool pool)
+        public static bool UnregisterAutoTrimExpried(ITimeoutCleanupPool pool)
         {
-            if (!pool.IsRegisterAutoTrimExpired)
+            if (!pool.IsRegisteredAutoClearn)
             {
                 // 如果对象池未开启自动修剪过期对象，则无需注销
                 return false;
             }
             if (_autoTrimPools.TryRemove(pool))
             {
-                pool.IsRegisterAutoTrimExpired = false;
+                pool.IsRegisteredAutoClearn = false;
                 if (_autoTrimPools.Count == 0)
                 {
                     _updateSubscription.Dispose();
@@ -94,24 +103,24 @@ namespace PBBox.Core.Pooling
                 return;
             }
             // 计算下一个需要修剪的池的间隔
-            float interval = AutoTrimRoundMinInterval / poolCount;
+            float interval = AutoClearRoundMinInterval / poolCount;
             double now = Clocks.StopwatchCached.Now;
-            if (now - _lastAutoTrimTime < interval)
+            if (now - _lastAutoCleanupTime < interval)
             {
                 return;
             }
-            _lastAutoTrimTime = now;
+            _lastAutoCleanupTime = now;
             var rawList = _autoTrimPools.RawItems;
             int rawCount = rawList.Count;
-            _autoTrimPoolIndex = (_autoTrimPoolIndex + 1) % rawCount;
-            for (int i = _autoTrimPoolIndex; i < rawCount; i++)
+            _autoCleanupPoolIndex = (_autoCleanupPoolIndex + 1) % rawCount;
+            for (int i = _autoCleanupPoolIndex; i < rawCount; i++)
             {
                 var pool = rawList[i];
                 if (pool != null)
                 {
-                    int maxDestroyCount = pool.TrimMaxDestroyCount;
-                    pool.TrimExpired(maxDestroyCount);
-                    _autoTrimPoolIndex = i;
+                    int maxDestroyCount = pool.ClearExpiredMaxDestroyCount;
+                    pool.ClearExpired(maxDestroyCount);
+                    _autoCleanupPoolIndex = i;
                     // 每次Tick只修剪一个对象池
                     break;
                 }
@@ -130,7 +139,7 @@ namespace PBBox.Core.Pooling
             maxDestroyCount = maxDestroyCount <= 0 ? int.MaxValue : maxDestroyCount;
             foreach (var pool in _autoTrimPools)
             {
-                totalDestroyed += pool.TrimExpired(pool.TrimMaxDestroyCount);
+                totalDestroyed += pool.ClearExpired(pool.ClearExpiredMaxDestroyCount);
                 if (totalDestroyed >= maxDestroyCount)
                 {
                     break;
@@ -139,19 +148,19 @@ namespace PBBox.Core.Pooling
             return totalDestroyed;
         }
 
-        internal static ObjectPool<T> CreateGenericPoolWithAutoTrim<T>() where T : class, new()
+        internal static ObjectPool<T> CreateGenericFactory<T>() where T : class, new()
         {
             return new ObjectPool<T>(() => new T(), onDestroy: obj => (obj as IDisposable)?.Dispose())
-                .SetTrimExpiredParam(DefaultIdleTimeout)
-                .SetTrimMaxDestroyRatio(DefaultTrimMaxDestroyRatio)
-                .SetAutoTrimExpried(true);
+                .SetTimeoutParam(DefaultIdleTimeout)
+                .SetExpriedMaxDestroyCount(DefaultExpriedMaxDestroyRatio)
+                .SetAutoClearExpried(true);
         }
-        internal static ObjectPool<T> CreateCollectionPoolWithAutoTrim<T, TItem>() where T : class, ICollection<TItem>, new()
+        internal static ObjectPool<T> CreateCollectionFactory<T, TItem>() where T : class, ICollection<TItem>, new()
         {
             return new ObjectPool<T>(() => new T(), onReturn: obj => obj.Clear())
-                .SetTrimExpiredParam(DefaultIdleTimeout)
-                .SetTrimMaxDestroyRatio(DefaultTrimMaxDestroyRatio)
-                .SetAutoTrimExpried(true);
+                .SetTimeoutParam(DefaultIdleTimeout)
+                .SetExpriedMaxDestroyCount(DefaultExpriedMaxDestroyRatio)
+                .SetAutoClearExpried(true);
         }
 
         /// <summary>

@@ -4,7 +4,9 @@
  --------------------------------------------------------*/
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using PBBox.Core.Timing;
 
 namespace PBBox.Core.AssetManagement
 {
@@ -12,168 +14,177 @@ namespace PBBox.Core.AssetManagement
     {
         public string Key { get; protected set; } = null;
         public int ReferenceCount { get; protected set; } = 0;
-        public long LastReleaseTimeMs { get; protected set; } = 0;
+        public double LastReleaseTime { get; protected set; } = 0.0;
         //public event Action<IAssetLoader> OnLoadCompleted;
 
         protected object _asset = null;
         protected Task _loadingTask = null;
-        protected abstract string LogTag { get; }
+        
         public bool IsLoading => _loadingTask != null;
+        public object CachedAsset => _asset;
         protected bool IsDisposed { get; private set; } = false;
+        protected abstract string LogTag { get; }
 
 
         public AssetLoaderBase(string key)
         {
             Key = key;
         }
-        
-        public object GetCachedAsset()
-        {
-            return _asset;
-        }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public virtual bool IsAssetVaild()
         {
             return _asset != null;
         }
 
-        public TAsset AcquireAsset<TAsset>() where TAsset : class
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        protected TAsset TryCastAsset<TAsset>() where TAsset : class
         {
-            ReferenceCount++;
-            if (IsAssetVaild())
+            TAsset asset = _asset as TAsset;
+            if (asset == null)
             {
-                return _asset as TAsset;
+                Log.Error($"Failed to cast cached asset '{Key}' to type '{typeof(TAsset)}'.", LogTag, Log.PBBoxLoggerName);
             }
-            _asset = LoadImpl<TAsset>();
-#if PB_TEST_LOG
-            Log.Debug($"Asset loaded: {Key}, Type: {typeof(TAsset)}", LogTag, Log.PBBoxLoggerName);
-#endif
-            return _asset as TAsset;
-        }
-
-        public async Task<TAsset> AcquireAssetAsync<TAsset>(Action<TAsset> onFinish = null) where TAsset : class
-        {
-            ReferenceCount++;
-            TAsset asset = null;
-            if (IsAssetVaild())
-            {
-                asset = _asset as TAsset;
-                onFinish?.Invoke(asset);
-                return asset;
-            }
-            else if (_loadingTask != null)
-            {
-                // 等待之前的加载完成
-                if (_loadingTask is Task<TAsset> assetTask)
-                {
-                    asset = await assetTask;
-                    if (IsDisposed)
-                    {
-                        return null;
-                    }
-                    onFinish?.Invoke(asset);
-                    return asset;
-                }
-                else
-                {
-                    Log.Error($"Loading task is not of type Task<{nameof(TAsset)}>.", LogTag, Log.PBBoxLoggerName);
-                    onFinish?.Invoke(null);
-                    return null;
-                }
-            }
-            // 开始加载
-#if PB_TEST_LOG
-            Log.Debug($"Starting async load for asset: {Key}, Type: {typeof(TAsset)}", LogTag, Log.PBBoxLoggerName);
-#endif
-            _loadingTask = LoadImplAsync<TAsset>();
-            asset = await (_loadingTask as Task<TAsset>);
-            _loadingTask = null;
-            if (IsDisposed)
-            {
-                return null;
-            }
-            _asset = asset;
-#if PB_TEST_LOG
-            Log.Debug($"Async asset loaded: {Key}, Type: {typeof(TAsset)}", LogTag, Log.PBBoxLoggerName);
-#endif
-            onFinish?.Invoke(asset);
             return asset;
         }
-
-        public IList<TAsset> AcquireAssets<TAsset>() where TAsset : class
+        
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public TAsset AcquireAsset<TAsset>() where TAsset : class
         {
-            ReferenceCount++;
-            if (IsAssetVaild())
-            {
-                return _asset as IList<TAsset>;
-            }
-            _asset = LoadAllImpl<TAsset>();
-#if PB_TEST_LOG
-            Log.Debug($"Assets loaded: {Key}, Type: {typeof(TAsset)}", LogTag, Log.PBBoxLoggerName);
-#endif
-            return _asset as IList<TAsset>;
+            return AcquireAssetImpl<TAsset, TAsset>();
         }
 
-        public async Task<IList<TAsset>> AcquireAssetsAsync<TAsset>(Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public IList<TAsset> AcquireAssetList<TAsset>() where TAsset : class
+        {
+            return AcquireAssetImpl<IList<TAsset>, TAsset>();
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public Task<TAsset> AcquireAssetAsync<TAsset>(Action<TAsset> onFinish = null) where TAsset : class
+        {
+            return AcquireAssetAsyncImpl<TAsset, TAsset>(onFinish, null);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public Task<IList<TAsset>> AcquireAssetListAsync<TAsset>(Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
+        {
+            return AcquireAssetAsyncImpl<IList<TAsset>, TAsset>(onFinish, onLoadOne);
+        }
+
+        protected TResult AcquireAssetImpl<TResult, TAsset>() where TAsset : class where TResult : class
         {
             ReferenceCount++;
-            IList<TAsset> assets = null;
+            TResult result = null;
             if (IsAssetVaild())
             {
-                assets = _asset as IList<TAsset>;
-                foreach (var asset in assets)
+                result = TryCastAsset<TResult>();
+            }
+            else
+            {
+                try
                 {
-                    onLoadOne?.Invoke(asset);
+                    if (typeof(TResult) == typeof(TAsset))
+                    {
+                        result = LoadImpl<TResult>();
+                    }
+                    else
+                    {
+                        // TResult是IList<TAsset>
+                        result = LoadAllImpl<TAsset>() as TResult;
+                    }
                 }
-                onFinish?.Invoke(assets);
-                return assets;
+                catch (System.Exception ex)
+                {
+                    Log.Error($"Exception occurred while loading asset '{Key}': {ex}", LogTag, Log.PBBoxLoggerName);
+                }
+                _asset = result;
+#if PB_TEST_LOG
+                if (_asset != null)
+                {
+                    Log.Debug($"Asset loaded: {Key}, Type: {typeof(TResult)}", LogTag, Log.PBBoxLoggerName);
+                }
+#endif
+            }
+            if (result == null)
+            {
+                ReferenceCount = Math.Max(ReferenceCount - 1, 0);
+            }
+            return result;
+        }
+
+        protected async Task<TResult> AcquireAssetAsyncImpl<TResult,TAsset>(Action<TResult> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class where TResult : class
+        {
+            ReferenceCount++;
+            TResult result = null;
+            if (IsAssetVaild())
+            {
+                result = TryCastAsset<TResult>();
             }
             else if (_loadingTask != null)
             {
                 // 等待之前的加载完成
-                if (_loadingTask is Task<IList<TAsset>> assetTask)
+                if (_loadingTask is Task<TResult> assetTask)
                 {
-                    assets = await assetTask;
+                    result = await assetTask;
                     if (IsDisposed)
                     {
                         return null;
                     }
-                    foreach (var asset in assets)
-                    {
-                        onLoadOne?.Invoke(asset);
-                    }
-                    onFinish?.Invoke(assets);
-                    return assets;
                 }
                 else
                 {
-                    Log.Error($"Loading task is not of type Task< IList<{nameof(TAsset)}>.", LogTag, Log.PBBoxLoggerName);
+                    Log.Error($"Loading task is not of type Task<{nameof(TResult)}>.", LogTag, Log.PBBoxLoggerName);
                 }
             }
-            // 开始加载
-#if PB_TEST_LOG
-            Log.Debug($"Starting async load for assets: {Key}, Type: {typeof(TAsset)}", LogTag, Log.PBBoxLoggerName);
-#endif
-            _loadingTask = LoadAllImplAsync<TAsset>(onLoadOne);
-            assets = await (_loadingTask as Task<IList<TAsset>>);
-            _loadingTask = null;
-            if (IsDisposed)
+            else
             {
-                return null;
-            }
-            _asset = assets;
 #if PB_TEST_LOG
-            Log.Debug($"Async assets loaded: {Key}, Type: {typeof(TAsset)}", LogTag, Log.PBBoxLoggerName);
+                Log.Debug($"Starting async load for asset: {Key}, Type: {typeof(TResult)}", LogTag, Log.PBBoxLoggerName);
 #endif
-            onFinish?.Invoke(assets);
-            return assets;
+                try
+                {
+                    if (typeof(TResult) == typeof(TAsset))
+                    {
+                        _loadingTask = LoadAsyncImpl<TResult>();
+                    }
+                    else
+                    {
+                        //TResult是IList<TAsset>
+                        _loadingTask = LoadAllAsyncImpl<TAsset>(onLoadOne);
+                    }
+                    result = await (_loadingTask as Task<TResult>);
+                }
+                catch (System.Exception ex)
+                {
+                    Log.Error($"Exception occurred while loading asset '{Key}': {ex}", LogTag, Log.PBBoxLoggerName);
+                }
+                _loadingTask = null;
+                if (IsDisposed)
+                {
+                    return null;
+                }
+                _asset = result;
+#if PB_TEST_LOG
+                if (_asset != null)
+                {
+                    Log.Debug($"Async asset loaded: {Key}, Type: {typeof(TResult)}", LogTag, Log.PBBoxLoggerName);
+                }
+#endif
+            }
+            if (result == null)
+            {
+                ReferenceCount = Math.Max(ReferenceCount - 1, 0);
+            }
+            onFinish?.Invoke(result);
+            return result;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void ReleaseAsset()
         {
-            ReferenceCount--;
-            ReferenceCount = Math.Max(ReferenceCount, 0);
-            LastReleaseTimeMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            ReferenceCount = Math.Max(ReferenceCount - 1, 0);
+            LastReleaseTime = Clocks.StopwatchCached.Now;
         }
 
         public bool TryUnloadAsset()
@@ -200,9 +211,9 @@ namespace PBBox.Core.AssetManagement
         }
 
         protected abstract TAsset LoadImpl<TAsset>() where TAsset : class;
-        protected abstract Task<TAsset> LoadImplAsync<TAsset>() where TAsset : class;
         protected abstract IList<TAsset> LoadAllImpl<TAsset>() where TAsset : class;
-        protected abstract Task<IList<TAsset>> LoadAllImplAsync<TAsset>(Action<TAsset> onLoadOne) where TAsset : class;
+        protected abstract Task<TAsset> LoadAsyncImpl<TAsset>() where TAsset : class;
+        protected abstract Task<IList<TAsset>> LoadAllAsyncImpl<TAsset>(Action<TAsset> onLoadOne) where TAsset : class;
         protected abstract bool UnloadImpl();
         protected abstract void OnDispose();
 
@@ -214,7 +225,7 @@ namespace PBBox.Core.AssetManagement
             }
             IsDisposed = true;
             OnDispose();
-            TryUnloadAsset();
+            ReferenceCount = 0;
             _loadingTask = null;
             _asset = null;
             Key = null;

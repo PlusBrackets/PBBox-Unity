@@ -13,18 +13,22 @@ namespace PBBox.Core.Pooling
     /// 基础的对象池实现，支持空闲对象过期和自动修剪
     /// </summary>
     /// <typeparam name="T"></typeparam>
-    public partial class ObjectPool<T> : IObjectPool<T>, IObjectPool, IIdleExpiringObjectPool, IDisposable where T : class
+    public sealed partial class ObjectPool<T> : IObjectPool<T>, IObjectPool, ITimeoutCleanupPool, IDisposable where T : class
     {
-        private struct Entry
+        private readonly struct Entry
         {
             public readonly T Item;
             public readonly double ReturnedAt;
+            public bool IsValid => Item != null;
 
             public Entry(T item, double returnedAt)
             {
                 Item = item;
                 ReturnedAt = returnedAt;
             }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public bool IsExpired(double now, float idleTimeout) => now - ReturnedAt >= idleTimeout;
         }
         
         private readonly List<Entry> _pool;
@@ -34,20 +38,22 @@ namespace PBBox.Core.Pooling
         private readonly Action<T> _onReturn;
         private readonly Action<T> _onDestroy;
 
-        private T _cachedItem;
+        private Entry _cachedItem;
         private IClock _clock;
         private float _idleTimeout;
-        private int _trimMaxDestroyCount;
-        private float? _trimMaxDestroyRatio;
+        private int _expriedMaxDestroyCount;
+        private float? _expriedMaxDestroyRatio;
 
-        IClock IIdleExpiringObjectPool.Clock => _clock;
-        float IIdleExpiringObjectPool.IdleTimeout => _idleTimeout;
-        bool IIdleExpiringObjectPool.IsRegisterAutoTrimExpired { get; set; } = false;
-        int IIdleExpiringObjectPool.TrimMaxDestroyCount
+        IClock ITimeoutCleanupPool.Clock => _clock;
+        bool ITimeoutCleanupPool.IsRegisteredAutoClearn { get; set; } = false;
+        public float IdleTimeout => _idleTimeout;
+        public int ClearExpiredMaxDestroyCount
         {
-            get => (int)(_trimMaxDestroyRatio.HasValue ? _trimMaxDestroyRatio.Value * _pool.Count : _trimMaxDestroyCount);
+            get => (int)(_expriedMaxDestroyRatio.HasValue ? _expriedMaxDestroyRatio.Value * _pool.Count : _expriedMaxDestroyCount);
         }
-        public int Count => _pool.Count + (_cachedItem != null ? 1 : 0);
+        public int Count => _pool.Count + (_cachedItem.IsValid ? 1 : 0);
+
+        public bool IsDisposed { get; private set; } = false;
 
         /// <summary>
         /// 初始化一个新的对象池实例
@@ -56,8 +62,8 @@ namespace PBBox.Core.Pooling
         /// <param name="onRent"></param>
         /// <param name="onReturn"></param>
         /// <param name="onDestroy"></param>
-        /// <param name="init"></param>
-        /// <param name="maxSize"></param>
+        /// <param name="initialCapacity">池的初始容量</param>
+        /// <param name="maxSize">池的最大容量</param>
         /// <exception cref="ArgumentNullException"></exception>
         public ObjectPool(Func<T> createFunc, Action<T> onRent = null, Action<T> onReturn = null, Action<T> onDestroy = null, int initialCapacity = 10, int maxSize = 10000)
         {
@@ -68,8 +74,8 @@ namespace PBBox.Core.Pooling
             _onDestroy = onDestroy;
             _listMaxSize = maxSize - 1;
             _idleTimeout = 600f;
-            _trimMaxDestroyCount = int.MaxValue;
-            _trimMaxDestroyRatio = null;
+            _expriedMaxDestroyCount = int.MaxValue;
+            _expriedMaxDestroyRatio = null;
             _clock = Clocks.StopwatchCached;
         }
 
@@ -79,7 +85,8 @@ namespace PBBox.Core.Pooling
         /// <param name="idleTimeoutSec">空闲对象的超时时间，单位为秒，默认600秒</param>
         /// <param name="customClock">自定义Clock，若为空则使用默认的Clocks.StopwatchCached</param>
         /// <returns></returns>
-        public ObjectPool<T> SetTrimExpiredParam(float idleTimeoutSec, IClock customClock = null)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public ObjectPool<T> SetTimeoutParam(float idleTimeoutSec, IClock customClock = null)
         {
             _idleTimeout = idleTimeoutSec;
             _clock = customClock ?? Clocks.StopwatchCached;
@@ -87,42 +94,50 @@ namespace PBBox.Core.Pooling
         }
 
         /// <summary>
-        /// 设置每次修剪时最大销毁对象数量，优先级低于修剪比例
+        /// 设置每次修剪时最大销毁对象比例或数量，比例优先于固定数量，设置为null表示不使用比例
         /// </summary>
-        /// <param name="trimMaxDestroyCount"></param>
+        /// <param name="expriedMaxDestroyRatio"></param>
+        /// <param name="expriedMaxDestroyCount"></param>
         /// <returns></returns>
-        public ObjectPool<T> SetTrimMaxDestroyCount(int trimMaxDestroyCount)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public ObjectPool<T> SetExpriedMaxDestroyCount(float? expriedMaxDestroyRatio, int expriedMaxDestroyCount = int.MaxValue)
         {
-            _trimMaxDestroyCount = trimMaxDestroyCount;
+            _expriedMaxDestroyRatio = expriedMaxDestroyRatio;
+            _expriedMaxDestroyCount = expriedMaxDestroyCount;
             return this;
         }
         
         /// <summary>
-        /// 设置每次修剪时最大销毁对象比例，优先级高于固定修剪数量，设置为null表示不使用比例
+        /// 设置是否自动清理超时对象
         /// </summary>
-        /// <param name="trimMaxDestroyRatio"></param>
+        /// <param name="enable"></param>
         /// <returns></returns>
-        public ObjectPool<T> SetTrimMaxDestroyRatio(float? trimMaxDestroyRatio)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public ObjectPool<T> SetAutoClearExpried(bool enable)
         {
-            _trimMaxDestroyRatio = trimMaxDestroyRatio;
+            ((ITimeoutCleanupPool)this).SetAutoClearExpried(enable);
             return this;
         }
 
-        /// <summary>
-        /// 设置是否自动修剪过期对象，若为true，则会定期检查并移除过期对象
-        /// </summary>
-        /// <param name="autoTrim"></param>
-        public ObjectPool<T> SetAutoTrimExpried(bool autoTrim)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private T CreateNewObj()
         {
-            if (autoTrim)
+            T obj = _createFunc();
+            if (obj is IObjectPoolHolder holder)
             {
-                ObjectPoolHelper.RegisterAutoTrimExpried(this);
+                holder.BindPool(this, obj);
             }
-            else
+            return obj;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void DestroyObj(T obj)
+        {
+            if (obj is IObjectPoolHolder holder)
             {
-                ObjectPoolHelper.UnregisterAutoTrimExpried(this);
+                holder.BindPool(null, null);
             }
-            return this;
+            _onDestroy?.Invoke(obj);
         }
 
         /// <summary>
@@ -130,29 +145,35 @@ namespace PBBox.Core.Pooling
         /// </summary>
         /// <param name="count"></param>
         /// <returns></returns>
-        public ObjectPool<T> PreCreate(int count)
+        public void PreCreate(int count, Action<T> onPreCreate = null)
         {
             if (count > 0)
             {
-                _cachedItem = _createFunc();
-                for (int i = 1; i < count && _pool.Count < _listMaxSize; i++)
+                if (!_cachedItem.IsValid)
                 {
-                    _pool.Add(new Entry(_createFunc(), _clock.Now));
+                    _cachedItem = new(CreateNewObj(), _clock.Now);
+                    onPreCreate?.Invoke(_cachedItem.Item);
+                    count--;
+                }
+                for (int i = 0; i < count && _pool.Count < _listMaxSize; i++)
+                {
+                    var entry = new Entry(CreateNewObj(), _clock.Now);
+                    onPreCreate?.Invoke(entry.Item);
+                    _pool.Add(entry);
                 }
             }
-            return this;
         }
         
-        void IObjectPool.PreCreate(int count) => PreCreate(count);
+        void IObjectPool.PreCreate(int count) => PreCreate(count, null);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public T Rent()
         {
             T obj;
-            if (_cachedItem != null)
+            if (_cachedItem.IsValid)
             {
-                obj = _cachedItem;
-                _cachedItem = null;
+                obj = _cachedItem.Item;
+                _cachedItem = default;
             }
             else if (_pool.Count > 0)
             {
@@ -162,9 +183,9 @@ namespace PBBox.Core.Pooling
             }
             else
             {
-                obj = _createFunc();
+                obj = CreateNewObj();
             }
-            if (obj is IPoolObjectOnRentHandler handler)
+            if (obj is IPoolRentHandler handler)
             {
                 handler.OnRentFromPool();
             }
@@ -175,14 +196,14 @@ namespace PBBox.Core.Pooling
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Return(T obj)
         {
-            if (obj is IPoolObjectOnReturnHandler handler)
+            if (obj is IPoolReturnHandler handler)
             {
                 handler.OnReturnToPool();
             }
             _onReturn?.Invoke(obj);
-            if (_cachedItem == null)
+            if (!_cachedItem.IsValid)
             {
-                _cachedItem = obj;
+                _cachedItem = new Entry(obj, _clock.Now + _idleTimeout * 0.3);
             }
             else if (_pool.Count < _listMaxSize)
             {
@@ -190,7 +211,7 @@ namespace PBBox.Core.Pooling
             }
             else
             {
-                _onDestroy?.Invoke(obj);
+                DestroyObj(obj);
 #if UNITY_EDITOR || PB_TEST_LOG
                 Log.Warning($"Object pool reached max size of {_listMaxSize + 1}. Object will not be added to the pool<{typeof(T).Name}>.", nameof(ObjectPool<T>), Log.PBBoxLoggerName);
 #endif
@@ -217,18 +238,26 @@ namespace PBBox.Core.Pooling
             {
                 foreach (var entry in _pool)
                 {
+                    if(entry.Item is IObjectPoolHolder holder)
+                    {
+                        holder.BindPool(null, null);
+                    }
                     _onDestroy.Invoke(entry.Item);
                 }
-                if (_cachedItem != null)
+                if (_cachedItem.IsValid)
                 {
-                    _onDestroy.Invoke(_cachedItem);
+                    if(_cachedItem.Item is IObjectPoolHolder holder)
+                    {
+                        holder.BindPool(null, null);
+                    }
+                    _onDestroy.Invoke(_cachedItem.Item);
                 }
             }
-            _cachedItem = null;
+            _cachedItem = default;
             _pool.Clear();
         }
 
-        public int TrimExpired(int maxDestroyCount = int.MaxValue)
+        public int ClearExpired(int maxDestroyCount = int.MaxValue)
         {
             if (_idleTimeout <= 0)
             {
@@ -240,16 +269,25 @@ namespace PBBox.Core.Pooling
             for (int i = 0; i < _pool.Count; i++)
             {
                 var entry = _pool[i];
-                if (now - entry.ReturnedAt < _idleTimeout || destroyedCount >= maxDestroyCount)
+                if (destroyedCount >= maxDestroyCount || !entry.IsExpired(now, _idleTimeout))
                 {
                     break;
                 }
-                _onDestroy?.Invoke(entry.Item);
+                DestroyObj(entry.Item);
                 destroyedCount++;
             }
             if (destroyedCount > 0)
             {
                 _pool.RemoveRange(0, destroyedCount);
+            }
+            if (destroyedCount < maxDestroyCount && _cachedItem.IsValid && _cachedItem.IsExpired(now, _idleTimeout))
+            {
+                DestroyObj(_cachedItem.Item);
+                destroyedCount++;
+                _cachedItem = default;
+            }
+            if (destroyedCount > 0)
+            {
                 Log.Debug($"Trimmed {destroyedCount} expired objects from the pool<{typeof(T).Name}>.", nameof(ObjectPool<T>), Log.PBBoxLoggerName);
             }
             return destroyedCount;
@@ -257,7 +295,7 @@ namespace PBBox.Core.Pooling
 
         public bool Contains(T obj)
         {
-            if (_cachedItem == obj)
+            if (_cachedItem.Item == obj)
             {
                 return true;
             }
@@ -266,7 +304,12 @@ namespace PBBox.Core.Pooling
 
         public void Dispose()
         {
-            ObjectPoolHelper.UnregisterAutoTrimExpried(this);
+            if (IsDisposed)
+            {
+                return;
+            }
+            IsDisposed = true;
+            ObjectPool.UnregisterAutoTrimExpried(this);
             Clear();
         }
     }

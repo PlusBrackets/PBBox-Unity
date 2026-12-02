@@ -6,11 +6,13 @@
 using System.Collections.Generic;
 using System.Collections;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace PBBox.Core.AssetManagement
 {
     public abstract partial class AssetLoaderBase
     {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected bool IsAssetVaildUnity()
         {
             if (_asset is Object unityObject)

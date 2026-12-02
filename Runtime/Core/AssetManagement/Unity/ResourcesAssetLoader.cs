@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Collections;
 using System.Threading.Tasks;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace PBBox.Core.AssetManagement.Unity
 {
@@ -24,7 +25,7 @@ namespace PBBox.Core.AssetManagement.Unity
             return Resources.Load(Key, typeof(TAsset)) as TAsset;
         }
 
-        protected override async Task<TAsset> LoadImplAsync<TAsset>()
+        protected override async Task<TAsset> LoadAsyncImpl<TAsset>()
         {
             var tcs = new TaskCompletionSource<TAsset>();
             Resources.LoadAsync(Key, typeof(TAsset)).completed += (op) =>
@@ -47,7 +48,7 @@ namespace PBBox.Core.AssetManagement.Unity
             return ConvertToList<TAsset>(array);
         }
 
-        protected override Task<IList<TAsset>> LoadAllImplAsync<TAsset>(System.Action<TAsset> onLoadOne)
+        protected override Task<IList<TAsset>> LoadAllAsyncImpl<TAsset>(System.Action<TAsset> onLoadOne)
         {
             // Unity's Resources API does not support async loading for multiple assets.
             var result = LoadAllImpl<TAsset>();
@@ -92,6 +93,7 @@ namespace PBBox.Core.AssetManagement.Unity
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override bool IsAssetVaild()
         {
             return base.IsAssetVaild() && IsAssetVaildUnity();
@@ -99,7 +101,10 @@ namespace PBBox.Core.AssetManagement.Unity
 
         protected override void OnDispose()
         {
-            UnloadImpl();
+            if (!TryUnloadAsset())
+            {
+                //TODO 卸载失败，等待或强制Unload
+            }
         }
     }
 }

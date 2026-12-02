@@ -30,7 +30,7 @@ namespace PBBox
                 Logger = loggerName;
             }
 
-            private static string DecoMessage(string msg, string tag, string logger)
+            public static string DecoMessage(string msg, string tag, string logger)
             {
                 string temp = " " + msg;
                 if (!string.IsNullOrEmpty(tag))

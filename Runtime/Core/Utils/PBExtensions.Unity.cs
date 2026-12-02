@@ -23,7 +23,7 @@ namespace PBBox
             handler.StopCoroutine(ref coroutine);
             coroutine = handler.StartCoroutine(routine);
         }
-        
+
         /// <summary>
         /// 停止coroutine协程并将其置为null
         /// </summary>
@@ -38,6 +38,26 @@ namespace PBBox
             }
             handler.StopCoroutine(coroutine);
             coroutine = null;
+        }
+        
+        /// <summary>
+        /// 安全地处理Unity对象的空引用，即使对象被销毁也会返回null
+        /// </summary>
+        /// <typeparam name="T"></typeparam>
+        /// <param name="obj"></param>
+        /// <returns></returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static T SafeNullUnityObject<T>(this T obj) where T : class
+        {
+            if (obj == null)
+            {
+                return null;
+            }
+            if(obj is UnityEngine.Object unityObj && unityObj == null)
+            {
+                return null;
+            }
+            return obj;
         }
     }
 }

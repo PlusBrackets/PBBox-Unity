@@ -17,6 +17,12 @@ namespace PBBox.Core.Timing
         double Now { get; }
     }
 
+    public interface IDeltaClock : IClock
+    {
+        double Previous { get; }
+        double Delta { get; }
+    }
+
     public interface IUpdatableClock
     {
         /// <summary>
@@ -30,7 +36,7 @@ namespace PBBox.Core.Timing
     /// <summary>
     /// 基础的时钟，允许用户手动设置和推进时间。
     /// </summary>
-    public class Clock : IClock, IUpdatableClock
+    public class Clock : IClock, IDeltaClock, IUpdatableClock
     {
         private double _previous;
         private double _now;

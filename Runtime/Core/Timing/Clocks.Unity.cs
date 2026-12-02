@@ -15,7 +15,7 @@ namespace PBBox.Core.Timing
         /// <summary>
         /// 一个基于游戏非缩放时间的时钟实例
         /// </summary>
-        public static IClock UnityUnscaleTime => _unityUnscaleTime;
+        public static IDeltaClock UnityUnscaleTime => _unityUnscaleTime;
         
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void InitUnity()

@@ -53,7 +53,7 @@ namespace PBBox
         /// <summary>
         /// AssetManager默认的资源释放策略
         /// </summary>
-        public static AssetUnloadStrategy AssetManagerDefaultUnloadStrategy = AssetUnloadStrategy.Immediate;
+        public static AssetUnloadStrategy AssetManagerDefaultUnloadStrategy = AssetUnloadStrategy.DefaultAuto;
         #endregion
 
 

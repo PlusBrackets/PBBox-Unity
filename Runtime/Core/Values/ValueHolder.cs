@@ -40,7 +40,7 @@ namespace PBBox.Core.Values
     [Sirenix.OdinInspector.InlineProperty]
 #endif
     [Serializable]
-    public sealed class ValueHolder<T> : IValueHolder, IPoolObjectOnReturnHandler
+    public sealed class ValueHolder<T> : IValueHolder, IPoolReturnHandler
     {
 #if ODIN_INSPECTOR
         [Sirenix.OdinInspector.HideLabel]
@@ -91,7 +91,7 @@ namespace PBBox.Core.Values
             return false;
         }
 
-        void IPoolObjectOnReturnHandler.OnReturnToPool()
+        void IPoolReturnHandler.OnReturnToPool()
         {
             _value = default(T);
         }

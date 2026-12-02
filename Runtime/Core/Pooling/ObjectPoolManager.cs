@@ -12,10 +12,11 @@ namespace PBBox.Core.Pooling
     /// <summary>
     /// 对象池管理器
     /// </summary>
-    public class PbObjectPoolManager : IPoolManager, ISingletonDestroyHandler
+    public class ObjectPoolManager : IPoolManager, ISingletonDestroyHandler, IDisposable
     {
         private Dictionary<Type, IObjectPool> _pools = new Dictionary<Type, IObjectPool>();
         private Dictionary<object, IObjectPool> _keyedPools = new Dictionary<object, IObjectPool>();
+        private Dictionary<int, IObjectPool> _intKeyedPools = new Dictionary<int, IObjectPool>();
 
 
         public bool RegisterPool<T>(IObjectPool<T> pool) where T : class
@@ -24,7 +25,7 @@ namespace PBBox.Core.Pooling
             {
                 return true;
             }
-            Log.Error($"Failed to register pool for type {typeof(T)}. A pool for this type already exists.", nameof(PbObjectPoolManager), Log.PBBoxLoggerName);
+            Log.Error($"Failed to register pool for type {typeof(T)}. A pool for this type already exists.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
             return false;
         }
 
@@ -34,7 +35,17 @@ namespace PBBox.Core.Pooling
             {
                 return true;
             }
-            Log.Error($"Failed to register pool for key {key}. A pool for this key already exists.", nameof(PbObjectPoolManager), Log.PBBoxLoggerName);
+            Log.Error($"Failed to register pool for key {key}. A pool for this key already exists.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
+            return false;
+        }
+
+        public bool RegisterPool<T>(int key, IObjectPool<T> pool) where T : class
+        {
+            if (_intKeyedPools.TryAdd(key, pool))
+            {
+                return true;
+            }
+            Log.Error($"Failed to register pool for key {key}. A pool for this key already exists.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
             return false;
         }
 
@@ -51,7 +62,18 @@ namespace PBBox.Core.Pooling
             pool = removedPool as IObjectPool<T>;
             if (result && pool == null)
             {
-                Log.Error($"Unregister pool for key {key} but the pool is of a different type.", nameof(PbObjectPoolManager), Log.PBBoxLoggerName);
+                Log.Error($"Unregister pool for key {key} but the pool is of a different type.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
+            }
+            return result;
+        }
+
+        public bool UnregisterPool<T>(int key, out IObjectPool<T> pool) where T : class
+        {
+            var result = _intKeyedPools.Remove(key, out var removedPool);
+            pool = removedPool as IObjectPool<T>;
+            if (result && pool == null)
+            {
+                Log.Error($"Unregister pool for key {key} but the pool is of a different type.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
             }
             return result;
         }
@@ -64,7 +86,12 @@ namespace PBBox.Core.Pooling
             if (_pools.TryGetValue(typeof(T), out var existingPool))
             {
                 pool = existingPool as IObjectPool<T>;
-                return pool;
+                if (!pool.IsDisposed)
+                {
+                    return pool;
+                }
+                Log.Warning($"Pool for type {typeof(T).Name} is disposed. Creating a new one.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
+                UnregisterPool<T>(out var _);
             }
             pool = createPoolFunc?.Invoke();
             if (pool != null)
@@ -73,9 +100,9 @@ namespace PBBox.Core.Pooling
                 {
                     return pool;
                 }
-                else if (pool is IDisposable disposable)
+                else
                 {
-                    disposable.Dispose();
+                    pool.Dispose();
                 }
             }
             return null;
@@ -90,10 +117,18 @@ namespace PBBox.Core.Pooling
                 if (existingPool is IObjectPool<T> typedPool)
                 {
                     pool = typedPool;
-                    return pool;
+                    if (!pool.IsDisposed)
+                    {
+                        return pool;
+                    }
+                    Log.Warning($"Pool for key {key} is disposed. Creating a new one.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
+                    UnregisterPool<T>(key, out var _);
                 }
-                Log.Error($"Failed to get pool for key {key}. The existing pool is of a different type.", nameof(PbObjectPoolManager), Log.PBBoxLoggerName);
-                return null;
+                else
+                {
+                    Log.Error($"Failed to get pool for key {key}. The existing pool is of a different type.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
+                    return null;
+                }
             }
             pool = createPoolFunc?.Invoke();
             if (pool != null)
@@ -102,9 +137,36 @@ namespace PBBox.Core.Pooling
                 {
                     return pool;
                 }
-                else if (pool is IDisposable disposable)
+                else
                 {
-                    disposable.Dispose();
+                    pool.Dispose();
+                }
+            }
+            return null;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public IObjectPool<T> GetPool<T>(int key, Func<IObjectPool<T>> createPoolFunc = null) where T : class
+        {
+            if (_intKeyedPools.TryGetValue(key, out var existingPool))
+            {
+                if (existingPool is IObjectPool<T> typedPool)
+                {
+                    return typedPool;
+                }
+                Log.Error($"Failed to get pool for key {key}. The existing pool is of a different type.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
+                return null;
+            }
+            var pool = createPoolFunc?.Invoke();
+            if (pool != null)
+            {
+                if (RegisterPool(key, pool))
+                {
+                    return pool;
+                }
+                else
+                {
+                    pool.Dispose();
                 }
             }
             return null;
@@ -118,6 +180,12 @@ namespace PBBox.Core.Pooling
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public T Rent<T>(object key, Func<IObjectPool<T>> createPoolFunc = null) where T : class
+        {
+            return GetPool(key, createPoolFunc)?.Rent();
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public T Rent<T>(int key, Func<IObjectPool<T>> createPoolFunc = null) where T : class
         {
             return GetPool(key, createPoolFunc)?.Rent();
         }
@@ -146,6 +214,18 @@ namespace PBBox.Core.Pooling
             return false;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool Return<T>(int key, T obj) where T : class
+        {
+            var pool = GetPool<T>(key);
+            if (pool != null)
+            {
+                pool.Return(obj);
+                return true;
+            }
+            return false;
+        }
+
         public void ResetAllPools()
         {
             foreach (var pool in _pools.Values)
@@ -156,34 +236,46 @@ namespace PBBox.Core.Pooling
             {
                 pool.Clear();
             }
+            foreach (var pool in _intKeyedPools.Values)
+            {
+                pool.Clear();
+            }
+        }
+
+        private void DisposeInternal()
+        {
+            foreach (var pool in _pools.Values)
+            {
+                pool.Dispose();
+            }
+            foreach (var pool in _keyedPools.Values)
+            {
+                pool.Dispose();
+            }
+            foreach (var pool in _intKeyedPools.Values)
+            {
+                pool.Dispose();
+            }
+            _pools = null;
+            _keyedPools = null;
+            _intKeyedPools = null;
         }
 
         void ISingletonDestroyHandler.OnDestroyAsSingleton()
         {
-            foreach (var pool in _pools.Values)
+            DisposeInternal();
+        }
+
+        public void Dispose()
+        {
+            if (this == IPoolManager.InstanceRaw)
             {
-                if (pool is IDisposable disposable)
-                {
-                    disposable.Dispose();
-                }
-                else
-                {
-                    pool.Clear();
-                }
+                IPoolManager.Destroy();
             }
-            foreach (var pool in _keyedPools.Values)
+            else
             {
-                if (pool is IDisposable disposable)
-                {
-                    disposable.Dispose();
-                }
-                else
-                {
-                    pool.Clear();
-                }
+                DisposeInternal();
             }
-            _pools = null;
-            _keyedPools = null;
         }
     }
 }

@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.AddressableAssets;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace PBBox.Core.AssetManagement.Unity
 {
@@ -29,7 +30,7 @@ namespace PBBox.Core.AssetManagement.Unity
             return m_Handler.WaitForCompletion() as TAsset;
         }
 
-        protected override async Task<TAsset> LoadImplAsync<TAsset>()
+        protected override async Task<TAsset> LoadAsyncImpl<TAsset>()
         {
             if (!m_Handler.IsValid())
             {
@@ -48,7 +49,7 @@ namespace PBBox.Core.AssetManagement.Unity
             return m_Handler.WaitForCompletion() as IList<TAsset>;
         }
 
-        protected override async Task<IList<TAsset>> LoadAllImplAsync<TAsset>(System.Action<TAsset> onLoadOne)
+        protected override async Task<IList<TAsset>> LoadAllAsyncImpl<TAsset>(System.Action<TAsset> onLoadOne)
         {
             if (!m_Handler.IsValid())
             {
@@ -67,6 +68,7 @@ namespace PBBox.Core.AssetManagement.Unity
             return true;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override bool IsAssetVaild()
         {
             return base.IsAssetVaild() && IsAssetVaildUnity();
@@ -74,7 +76,10 @@ namespace PBBox.Core.AssetManagement.Unity
 
         protected override void OnDispose()
         {
-            UnloadImpl();
+            if (!TryUnloadAsset())
+            {
+                //TODO 卸载失败，等待或强制Unload
+            }
         }
     }
 }

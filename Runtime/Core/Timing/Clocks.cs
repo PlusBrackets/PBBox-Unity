@@ -18,7 +18,7 @@ namespace PBBox.Core.Timing
         /// </summary>
         public static IClock Stopwatch { get; private set; } = new StopwatchClock();
         /// <summary>
-        /// 一个基于系统UTC时间的时钟实例
+        /// 一个基于系统UTC时间的时钟实例，返回当前到Unix纪元的总秒数
         /// </summary>
         public static IClock DateTime { get; private set; } = new DateTimeClock();
 
@@ -29,15 +29,15 @@ namespace PBBox.Core.Timing
         /// <summary>
         /// 一个基于游戏缩放时间的时钟实例
         /// </summary>
-        public static IClock GameTime => _gameTime;
+        public static IDeltaClock GameTime => _gameTime;
         /// <summary>
         /// 一个基于计时器的缓存时钟实例，每帧自动更新一次缓存
         /// </summary>
-        public static IClock StopwatchCached => _stopwatchCached;
+        public static IDeltaClock StopwatchCached => _stopwatchCached;
         /// <summary>
         /// 一个基于系统UTC时间的缓存时钟实例，每帧自动更新一次缓存
         /// </summary>
-        public static IClock DateTimeCached => _dateTimeCached;
+        public static IDeltaClock DateTimeCached => _dateTimeCached;
 
         /// <summary>
         /// 主动更新缓存时钟的时间

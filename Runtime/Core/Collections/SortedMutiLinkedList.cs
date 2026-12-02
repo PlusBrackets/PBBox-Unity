@@ -29,7 +29,7 @@ namespace PBBox.Core.Collections
     /// <para>Key可以相同，不同的Key过多会在插入时造成一定程度的性能问题。遍历性能与LinkedList一致。</para>
     /// </summary>
     /// <typeparam name="TValue"></typeparam>
-    public partial class SortedMutiLinkedList<TKey, TValue> : IEnumerable<TValue>, IEnumerable, IPoolObjectOnReturnHandler where TKey : IComparable<TKey>, IEquatable<TKey>
+    public partial class SortedMutiLinkedList<TKey, TValue> : IEnumerable<TValue>, IEnumerable, IPoolReturnHandler where TKey : IComparable<TKey>, IEquatable<TKey>
     {
         //节点cache，减少移除添加时的gc
         private readonly Lazy<ObjectPoolLite<LinkedListNode<KeyValueEntry<TKey, TValue>>>> m_NodeCache;
@@ -326,7 +326,7 @@ namespace PBBox.Core.Collections
         //            Clear();
         //        }
 
-        void IPoolObjectOnReturnHandler.OnReturnToPool()
+        void IPoolReturnHandler.OnReturnToPool()
         {
             Clear();
         }

@@ -36,6 +36,8 @@ namespace PBBox.Core.AssetManagement
         public uint MaxUnloadCountPerFrame;
 
         public bool IsImmediate => !IsManual && IntervalMs == 0 && DelayMs == 0;
+        public float DelaySec => DelayMs / 1000f;
+        public float IntervalSec => IntervalMs / 1000f;
 
         /// <summary>
         /// 默认的资源释放策略。

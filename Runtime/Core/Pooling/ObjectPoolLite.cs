@@ -12,13 +12,15 @@ namespace PBBox.Core.Pooling
     /// 一个轻量级的对象池，池为空时不会创建新的对象，而是返回null
     /// </summary>
     /// <typeparam name="T"></typeparam>
-    public class ObjectPoolLite<T> : IObjectPool<T>, IObjectPool,IDisposable where T : class
+    public class ObjectPoolLite<T> : IObjectPool<T>, IObjectPool, IDisposable where T : class
     {
-        private readonly List<T> _pool;
+        private List<T> _pool;
         private readonly int _listMaxSize;
         private T _cachedItem;
 
         public int Count => _pool.Count + (_cachedItem != null ? 1 : 0);
+
+        public bool IsDisposed { get; private set; } = false;
 
         public ObjectPoolLite(int initialCapacity = 10, int maxSize = 10000)
         {
@@ -32,9 +34,25 @@ namespace PBBox.Core.Pooling
             _cachedItem = null;
         }
 
+        public void Clear(Action<T> onClear)
+        {
+            foreach(var item in _pool)
+            {
+                onClear?.Invoke(item);
+            }
+            if (_cachedItem != null)
+            {
+                onClear?.Invoke(_cachedItem);
+            }
+            _pool.Clear();
+            _cachedItem = null;
+        }
+
         public void Dispose()
         {
             Clear();
+            IsDisposed = true;
+            _pool = null;
         }
 
         /// <summary>
@@ -81,6 +99,8 @@ namespace PBBox.Core.Pooling
         {
             Log.Error($"ObjectPoolLite<{typeof(T).Name}> does not support pre-creating objects.", nameof(ObjectPoolLite<T>), Log.PBBoxLoggerName);
         }
+
+        void IObjectPool<T>.PreCreate(int count, Action<T> onCreate) => ((IObjectPool)this).PreCreate(count);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public T Rent()

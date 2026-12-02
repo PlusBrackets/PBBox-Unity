@@ -12,7 +12,7 @@ namespace PBBox.Core.Events
     /// 事件主题的基类，管理事件处理器的订阅和取消订阅
     /// </summary>
     /// <typeparam name="THandler"></typeparam>
-    public abstract class EventSubjectBase<THandler> : IPoolObjectOnReturnHandler where THandler : Delegate
+    public abstract class EventSubjectBase<THandler> : IPoolReturnHandler where THandler : Delegate
     {
         protected SortedIndexedList<THandler> _handlersCollection = null;
 
@@ -102,7 +102,7 @@ namespace PBBox.Core.Events
         }
 
 
-        void IPoolObjectOnReturnHandler.OnReturnToPool()
+        void IPoolReturnHandler.OnReturnToPool()
         {
             OnReturnToPool();
         }
