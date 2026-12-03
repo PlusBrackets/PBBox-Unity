@@ -21,7 +21,7 @@ namespace PBBox.Core.AssetManagement
         /// <param name="key"></param>
         /// <param name="loadType"></param>
         /// <returns></returns>
-        TAsset AcquireAsset<TAsset>(string key, int loadType = (int)AssetLoadType.Default) where TAsset : class;
+        AssetHandle2<TAsset> AcquireAsset<TAsset>(string key, int loadType = (int)AssetLoadType.Default) where TAsset : class;
         /// <summary>
         /// 获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
@@ -29,7 +29,7 @@ namespace PBBox.Core.AssetManagement
         /// <param name="key"></param>
         /// <param name="loadType"></param>
         /// <returns></returns>
-        IList<TAsset> AcquireAssetList<TAsset>(string key, int loadType = (int)AssetLoadType.Default) where TAsset : class;
+        AssetHandle2<IList<TAsset>> AcquireAssetList<TAsset>(string key, int loadType = (int)AssetLoadType.Default) where TAsset : class;
 
         /// <summary>
         /// 异步获取Asset并增加引用次数，如果未加载则先加载再返回
@@ -39,7 +39,7 @@ namespace PBBox.Core.AssetManagement
         /// <param name="loadType"></param>
         /// <param name="callBack"></param>
         /// <returns></returns>
-        Task<TAsset> AcquireAssetAsync<TAsset>(string key, int loadType = (int)AssetLoadType.Default, Action<TAsset> callBack = null) where TAsset : class;
+        AssetHandle2<TAsset> AcquireAssetAsync<TAsset>(string key, int loadType = (int)AssetLoadType.Default, Action<TAsset> callBack = null) where TAsset : class;
         /// <summary>
         /// 异步获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
@@ -48,7 +48,7 @@ namespace PBBox.Core.AssetManagement
         /// <param name="loadType"></param>
         /// <param name="onFinish"></param>
         /// <returns></returns>
-        Task<IList<TAsset>> AcquireAssetListAsync<TAsset>(string key, int loadType = (int)AssetLoadType.Default, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class;
+        AssetHandle2<IList<TAsset>> AcquireAssetListAsync<TAsset>(string key, int loadType = (int)AssetLoadType.Default, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class;
 
 
         /// <summary>

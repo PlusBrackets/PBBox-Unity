@@ -24,6 +24,7 @@ namespace PBBox.Core.AssetManagement
         public object CachedAsset => _asset;
         protected bool IsDisposed { get; private set; } = false;
         protected abstract string LogTag { get; }
+        private IAssetOperate operate = null;
 
 
         public AssetLoaderBase(string key)
@@ -49,27 +50,117 @@ namespace PBBox.Core.AssetManagement
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public TAsset AcquireAsset<TAsset>() where TAsset : class
+        public IAssetOperate<TAsset> AcquireAsset<TAsset>() where TAsset : class
         {
-            return AcquireAssetInternal<TAsset, TAsset>();
+            var op = operate as AssetOperate<TAsset>;
+            if (op == null && operate != null)
+            {
+                throw new InvalidOperationException($"Failed to cast operate to AssetOperate<{typeof(TAsset)}>.");
+            }
+            else if (op == null)
+            {
+                op = new AssetOperate<TAsset>();
+                operate = op;
+            }
+            if (!op.IsDone)
+            {
+                if (!op.IsLoading)
+                {
+                    op.ResetAndStartLoad();
+                }
+                op.SetLoadComplete(AcquireAssetInternal<TAsset, TAsset>());
+            }
+            return op;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public IList<TAsset> AcquireAssetList<TAsset>() where TAsset : class
+        public IAssetOperate<IList<TAsset>> AcquireAssetList<TAsset>() where TAsset : class
         {
-            return AcquireAssetInternal<IList<TAsset>, TAsset>();
+            var op = operate as AssetOperate<IList<TAsset>>;
+            if (op == null && operate != null)
+            {
+                throw new InvalidOperationException($"Failed to cast operate to AssetOperate<{typeof(TAsset)}>.");
+            }
+            else if (op == null)
+            {
+                op = new AssetOperate<IList<TAsset>>();
+                operate = op;
+            }
+            if (!op.IsDone)
+            {
+                if (!op.IsLoading)
+                {
+                    op.ResetAndStartLoad();
+                }
+                op.SetLoadComplete(AcquireAssetInternal<IList<TAsset>, TAsset>());
+            }
+            return op;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public Task<TAsset> AcquireAssetAsync<TAsset>(Action<TAsset> onFinish = null) where TAsset : class
+        public IAssetOperate<TAsset> AcquireAssetAsync<TAsset>(Action<TAsset> onFinish = null) where TAsset : class
         {
-            return AcquireAssetAsyncInternal<TAsset, TAsset>(onFinish, null);
+            //return AcquireAssetAsyncInternal<TAsset, TAsset>(onFinish, null);
+            var op = operate as AssetOperate<TAsset>;
+            if (op == null && operate != null)
+            {
+                throw new InvalidOperationException($"Failed to cast operate to AssetOperate<{typeof(TAsset)}>.");
+            }
+            else if (op == null)
+            {
+                op = new AssetOperate<TAsset>();
+                operate = op;
+            }
+            if (!op.IsDone)
+            {
+                if (!op.IsLoading)
+                {
+                    op.ResetAndStartLoad();
+                }
+                AcquireAssetAsyncInternal<TAsset, TAsset>(
+                    (asset) =>
+                {
+                    if (op.IsLoading)
+                    {
+                        op.SetLoadComplete(asset);
+                    }
+                    onFinish?.Invoke(asset);
+                }, null);
+            }
+            return op;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public Task<IList<TAsset>> AcquireAssetListAsync<TAsset>(Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
+        public IAssetOperate<IList<TAsset>> AcquireAssetListAsync<TAsset>(Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
         {
-            return AcquireAssetAsyncInternal<IList<TAsset>, TAsset>(onFinish, onLoadOne);
+            //return AcquireAssetAsyncInternal<IList<TAsset>, TAsset>(onFinish, onLoadOne);
+            var op = operate as AssetOperate<IList<TAsset>>;
+            if (op == null && operate != null)
+            {
+                throw new InvalidOperationException($"Failed to cast operate to AssetOperate<{typeof(IList<TAsset>)}>.");
+            }
+            else if (op == null)
+            {
+                op = new AssetOperate<IList<TAsset>>();
+                operate = op;
+            }
+            if (!op.IsDone)
+            {
+                if (!op.IsLoading)
+                {
+                    op.ResetAndStartLoad();
+                }
+                AcquireAssetAsyncInternal<IList<TAsset>, TAsset>(
+                    (asset) =>
+                {
+                    if (op.IsLoading)
+                    {
+                        op.SetLoadComplete(asset);
+                    }
+                    onFinish?.Invoke(asset);
+                }, onLoadOne);
+            }
+            return op;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -215,6 +306,11 @@ namespace PBBox.Core.AssetManagement
             LastReleaseTime = Clocks.StopwatchCached.Now;
         }
 
+        public void ReleaseAsset<TAsset>(TAsset asset) where TAsset : class
+        {
+            ReleaseAsset();
+        }
+
         public bool TryUnloadAsset()
         {
             if (ReferenceCount > 0)
@@ -238,6 +334,7 @@ namespace PBBox.Core.AssetManagement
             return false;
         }
 
+
         protected abstract TAsset LoadAsset<TAsset>() where TAsset : class;
         protected abstract IList<TAsset> LoadAssetList<TAsset>() where TAsset : class;
         protected abstract Task<TAsset> LoadAssetAsync<TAsset>() where TAsset : class;
@@ -258,5 +355,6 @@ namespace PBBox.Core.AssetManagement
             _asset = null;
             Key = null;
         }
+
     }
 }

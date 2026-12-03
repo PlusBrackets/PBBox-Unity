@@ -8,8 +8,8 @@ namespace PBBox.Core.AssetManagement
         //TODO 后续应该用源生成其自动生成注册代码
         partial void RegisterLoaderFactories()
         {
-            RegisterLoaderFactory((int)AssetLoadType.Addressable, key => new AddressableAssetLoader(key));
-            RegisterLoaderFactory((int)AssetLoadType.Resources, key => new ResourcesAssetLoader(key));
+            RegisterLoaderFactory((int)AssetLoadType.Addressable, key => new AddressableAssetLoaderNew(key));
+            RegisterLoaderFactory((int)AssetLoadType.Resources, key => new ResourcesAssetLoaderNew(key));
         }
     }
 }

@@ -43,27 +43,27 @@ namespace PBBox.Core.AssetManagement
         /// </summary>
         /// <typeparam name="TAsset"></typeparam>
         /// <returns></returns>
-        TAsset AcquireAsset<TAsset>() where TAsset : class;
+        IAssetOperate<TAsset> AcquireAsset<TAsset>() where TAsset : class;
         /// <summary>
         /// 获取资源对象，并增加引用计数。
         /// </summary>
         /// <typeparam name="TAsset"></typeparam>
         /// <param name="callback"></param>
         /// <returns></returns>
-        IList<TAsset> AcquireAssetList<TAsset>() where TAsset : class;
+        IAssetOperate<IList<TAsset>> AcquireAssetList<TAsset>() where TAsset : class;
         /// <summary>
         /// 异步获取资源对象，并增加引用计数。
         /// </summary>
         /// <typeparam name="TAsset"></typeparam>
         /// <returns></returns>
-        Task<TAsset> AcquireAssetAsync<TAsset>(Action<TAsset> onLoadFinish) where TAsset : class;
+        IAssetOperate<TAsset> AcquireAssetAsync<TAsset>(Action<TAsset> onLoadFinish) where TAsset : class;
         /// <summary>
         /// 获取所有资源对象，并增加引用计数。
         /// </summary>
         /// <typeparam name="TAsset"></typeparam>
         /// <param name="callback"></param>
         /// <returns></returns>
-        Task<IList<TAsset>> AcquireAssetListAsync<TAsset>(Action<IList<TAsset>> onLoadFinish, Action<TAsset> onLoadOne) where TAsset : class;
+        IAssetOperate<IList<TAsset>> AcquireAssetListAsync<TAsset>(Action<IList<TAsset>> onLoadFinish, Action<TAsset> onLoadOne) where TAsset : class;
 
         /// <summary>
         /// 释放资源对象的引用计数
@@ -71,6 +71,7 @@ namespace PBBox.Core.AssetManagement
         /// <typeparam name="TAsset"></typeparam>
         /// <param name="asset"></param>
         void ReleaseAsset();
+        void ReleaseAsset<TAsset>(TAsset asset) where TAsset : class;
         /// <summary>
         /// 释放资源
         /// </summary>

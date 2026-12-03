@@ -58,59 +58,95 @@ namespace PBBox.Core.AssetManagement
         partial void RegisterDefaultUnloadStrategy();
         partial void RegisterLoaderFactories();
 
-        public TAsset AcquireAsset<TAsset>(string key, int loadType) where TAsset : class
+        public AssetHandle2<TAsset> AcquireAsset<TAsset>(string key, int loadType) where TAsset : class
         {
             var loader = GetLoader(key, loadType);
             if (loader != null)
             {
-                return loader.AcquireAsset<TAsset>();
+                try
+                {
+                    var operate = loader.AcquireAsset<TAsset>();
+                    return new AssetHandle2<TAsset>(operate);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error($"Failed to acquire asset for key '{key}': {ex.Message}", nameof(IAssetManager), Log.PBBoxLoggerName);
+                    return default;
+                }
             }
             else
             {
                 Log.Error($"AssetLoader '{key}' not found.", nameof(IAssetManager), Log.PBBoxLoggerName);
-                return null;
+                return default;
             }
         }
 
-        public IList<TAsset> AcquireAssetList<TAsset>(string key, int loadType) where TAsset : class
+        public AssetHandle2<IList<TAsset>> AcquireAssetList<TAsset>(string key, int loadType) where TAsset : class
         {
             var loader = GetLoader(key, loadType);
             if (loader != null)
             {
-                return loader.AcquireAssetList<TAsset>();
+                try
+                {
+                    var operate = loader.AcquireAssetList<TAsset>();
+                    return new AssetHandle2<IList<TAsset>>(operate);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error($"Failed to acquire asset list for key '{key}': {ex.Message}", nameof(IAssetManager), Log.PBBoxLoggerName);
+                    return default;
+                }
             }
             else
             {
                 Log.Error($"AssetLoader '{key}' not found.", nameof(IAssetManager), Log.PBBoxLoggerName);
-                return null;
+                return default;
             }
         }
 
-        public Task<TAsset> AcquireAssetAsync<TAsset>(string key, int loadType, Action<TAsset> callBack = null) where TAsset : class
+        public AssetHandle2<TAsset> AcquireAssetAsync<TAsset>(string key, int loadType, Action<TAsset> callBack = null) where TAsset : class
         {
             var loader = GetLoader(key, loadType);
             if (loader != null)
             {
-                return loader.AcquireAssetAsync<TAsset>(callBack);
+                try
+                {
+                    var operate = loader.AcquireAssetAsync<TAsset>(callBack);
+                    return new AssetHandle2<TAsset>(operate);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error($"Failed to acquire asset asynchronously for key '{key}': {ex.Message}", nameof(IAssetManager), Log.PBBoxLoggerName);
+                    return default;
+                }
             }
             else
             {
                 Log.Error($"AssetLoader '{key}' not found.", nameof(IAssetManager), Log.PBBoxLoggerName);
-                return Task.FromResult<TAsset>(null);
+                return default;
             }
         }
 
-        public Task<IList<TAsset>> AcquireAssetListAsync<TAsset>(string key, int loadType, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
+        public AssetHandle2<IList<TAsset>> AcquireAssetListAsync<TAsset>(string key, int loadType, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
         {
             var loader = GetLoader(key, loadType);
             if (loader != null)
             {
-                return loader.AcquireAssetListAsync<TAsset>(onFinish, onLoadOne);
+                try
+                {
+                    var operate = loader.AcquireAssetListAsync<TAsset>(onFinish, onLoadOne);
+                    return new AssetHandle2<IList<TAsset>>(operate);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error($"Failed to acquire asset list asynchronously for key '{key}': {ex.Message}", nameof(IAssetManager), Log.PBBoxLoggerName);
+                    return default;
+                }
             }
             else
             {
                 Log.Error($"AssetLoader '{key}' not found.", nameof(IAssetManager), Log.PBBoxLoggerName);
-                return Task.FromResult<IList<TAsset>>(null);
+                return default;
             }
         }
 
