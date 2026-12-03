@@ -10,7 +10,7 @@ namespace PBBox.Core.Pooling
     /// <summary>
     /// 对象池持有者接口，一般用于池中对象创建时反向持有对象池的引用
     /// </summary>
-    public interface IObjectPoolHolder
+    public interface IPoolHolder
     {
         /// <summary>
         /// 一般作为池化对象创建时传入池，当池被销毁时通常传入空对象
@@ -57,7 +57,7 @@ namespace PBBox.Core.Pooling
         /// 将对象归还到对象池中
         /// </summary>
         /// <param name="obj"></param>
-        void Return(T obj);
+        bool Return(T obj);
         /// <summary>
         /// 预创建指定数量的对象
         /// </summary>
@@ -84,7 +84,7 @@ namespace PBBox.Core.Pooling
         /// 将对象归还到对象池中
         /// </summary>
         /// <param name="obj"></param>
-        void Return(object obj);
+        bool Return(object obj);
         /// <summary>
         /// 清空对象池中的所有对象
         /// </summary>

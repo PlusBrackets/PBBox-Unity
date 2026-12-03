@@ -9,7 +9,7 @@ using System.Collections.Generic;
 namespace PBBox.Core.AssetManagement
 {
 
-    public interface IAssetLoader
+    public interface IAssetLoader : IDisposable
     {
         /// <summary>
         /// 当前资源Key

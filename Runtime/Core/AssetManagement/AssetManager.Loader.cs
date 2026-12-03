@@ -82,14 +82,7 @@ namespace PBBox.Core.AssetManagement
             {
                 foreach (var loader in Loaders.Values)
                 {
-                    if (loader is IDisposable disposableLoader)
-                    {
-                        disposableLoader.Dispose();
-                    }
-                    else
-                    {
-                        loader.TryUnloadAsset();
-                    }
+                    loader.Dispose();
                 }
                 Loaders.Clear();
                 LoaderFactory = null;

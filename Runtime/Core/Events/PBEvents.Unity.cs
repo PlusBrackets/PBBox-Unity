@@ -8,26 +8,10 @@ using Unity.Scripting.LifecycleManagement;
 namespace PBBox.Core.Events
 {
     [AutoStaticsCleanup]
-    public static partial class GlobalEvents
+    public static partial class PBEvents
     {
-        internal static EventSubject<FrameUpdateEvent> UnityLateUpdateSubject { get; private set; } = null;
         internal static EventSubject<FrameUpdateEvent> UnityFixedUpdateSubject { get; private set; } = null;
         
-        /// <summary>
-        /// Unity的LateUpdate事件
-        /// </summary>
-        public static IEventSubjectIn<FrameUpdateEvent> OnUnityLateUpdate
-        {
-            get
-            {
-                if (UnityLateUpdateSubject == null)
-                {
-                    UnityLateUpdateSubject = new EventSubject<FrameUpdateEvent>();
-                }
-                return UnityLateUpdateSubject;
-            }
-        }
-
         /// <summary>
         /// Unity的FixedUpdate事件
         /// </summary>

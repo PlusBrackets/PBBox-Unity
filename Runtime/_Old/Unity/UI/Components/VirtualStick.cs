@@ -97,7 +97,7 @@ namespace PBBox.Unity.UI
             if (m_DragInterruptChecker != null)
             {
                 //LogicUpdater.Attach(this);
-                 _onUpdateSubscription = GlobalEvents.OnFrameUpdate.Subscribe(OnUpdate);
+                 _onUpdateSubscription = PBEvents.OnFrameUpdate.Subscribe(OnUpdate);
             }
         }
 

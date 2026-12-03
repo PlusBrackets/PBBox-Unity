@@ -25,11 +25,7 @@ namespace PBBox.Core.Events
 
         void ISingletonCreateHandler.OnCreateAsSingleton()
         {
-#if UNITY_5_3_OR_NEWER
-            _updateFrameSubscription = GlobalEvents.OnUnityLateUpdate.Subscribe(Update, 100);
-#else
-            _updateFrameSubscription = PBEvents.OnFrameUpdate.Subscribe(Update, 100);
-#endif
+            _updateFrameSubscription = PBEvents.OnFrameLateUpdate.Subscribe(Update, 100);
         }
 
         void ISingletonDestroyHandler.OnDestroyAsSingleton()

@@ -51,28 +51,44 @@ namespace PBBox.Core.AssetManagement
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public TAsset AcquireAsset<TAsset>() where TAsset : class
         {
-            return AcquireAssetImpl<TAsset, TAsset>();
+            return AcquireAssetInternal<TAsset, TAsset>();
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IList<TAsset> AcquireAssetList<TAsset>() where TAsset : class
         {
-            return AcquireAssetImpl<IList<TAsset>, TAsset>();
+            return AcquireAssetInternal<IList<TAsset>, TAsset>();
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public Task<TAsset> AcquireAssetAsync<TAsset>(Action<TAsset> onFinish = null) where TAsset : class
         {
-            return AcquireAssetAsyncImpl<TAsset, TAsset>(onFinish, null);
+            return AcquireAssetAsyncInternal<TAsset, TAsset>(onFinish, null);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public Task<IList<TAsset>> AcquireAssetListAsync<TAsset>(Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
         {
-            return AcquireAssetAsyncImpl<IList<TAsset>, TAsset>(onFinish, onLoadOne);
+            return AcquireAssetAsyncInternal<IList<TAsset>, TAsset>(onFinish, onLoadOne);
         }
 
-        protected TResult AcquireAssetImpl<TResult, TAsset>() where TAsset : class where TResult : class
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void TrySetResultToAsset<T>(ref T result) where T : class
+        {
+            if (result != null)
+            {
+                if (IsAssetVaild())
+                {
+                    result = TryCastAsset<T>();
+                }
+                else
+                {
+                    _asset = result;
+                }
+            }
+        }
+
+        protected TResult AcquireAssetInternal<TResult, TAsset>() where TAsset : class where TResult : class
         {
             ReferenceCount++;
             TResult result = null;
@@ -86,19 +102,20 @@ namespace PBBox.Core.AssetManagement
                 {
                     if (typeof(TResult) == typeof(TAsset))
                     {
-                        result = LoadImpl<TResult>();
+                        result = LoadAsset<TResult>();
                     }
                     else
                     {
                         // TResult是IList<TAsset>
-                        result = LoadAllImpl<TAsset>() as TResult;
+                        result = LoadAssetList<TAsset>() as TResult;
                     }
                 }
-                catch (System.Exception ex)
+                catch
                 {
-                    Log.Error($"Exception occurred while loading asset '{Key}': {ex}", LogTag, Log.PBBoxLoggerName);
+                    ReferenceCount = Math.Max(ReferenceCount - 1, 0);
+                    throw;
                 }
-                _asset = result;
+                TrySetResultToAsset(ref result);
 #if PB_TEST_LOG
                 if (_asset != null)
                 {
@@ -113,7 +130,7 @@ namespace PBBox.Core.AssetManagement
             return result;
         }
 
-        protected async Task<TResult> AcquireAssetAsyncImpl<TResult,TAsset>(Action<TResult> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class where TResult : class
+        protected async Task<TResult> AcquireAssetAsyncInternal<TResult,TAsset>(Action<TResult> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class where TResult : class
         {
             ReferenceCount++;
             TResult result = null;
@@ -126,11 +143,20 @@ namespace PBBox.Core.AssetManagement
                 // 等待之前的加载完成
                 if (_loadingTask is Task<TResult> assetTask)
                 {
-                    result = await assetTask;
+                    try
+                    {
+                        result = await assetTask;
+                    }
+                    catch
+                    {
+                        ReferenceCount = Math.Max(ReferenceCount - 1, 0);
+                        throw;
+                    }
                     if (IsDisposed)
                     {
                         return null;
                     }
+                    TrySetResultToAsset(ref result);
                 }
                 else
                 {
@@ -146,25 +172,27 @@ namespace PBBox.Core.AssetManagement
                 {
                     if (typeof(TResult) == typeof(TAsset))
                     {
-                        _loadingTask = LoadAsyncImpl<TResult>();
+                        _loadingTask = LoadAssetAsync<TResult>();
                     }
                     else
                     {
                         //TResult是IList<TAsset>
-                        _loadingTask = LoadAllAsyncImpl<TAsset>(onLoadOne);
+                        _loadingTask = LoadAssetListAysnc<TAsset>(onLoadOne);
                     }
                     result = await (_loadingTask as Task<TResult>);
                 }
-                catch (System.Exception ex)
+                catch
                 {
-                    Log.Error($"Exception occurred while loading asset '{Key}': {ex}", LogTag, Log.PBBoxLoggerName);
+                    _loadingTask = null;
+                    ReferenceCount = Math.Max(ReferenceCount - 1, 0);
+                    throw;
                 }
                 _loadingTask = null;
                 if (IsDisposed)
                 {
                     return null;
                 }
-                _asset = result;
+                TrySetResultToAsset(ref result);
 #if PB_TEST_LOG
                 if (_asset != null)
                 {
@@ -199,7 +227,7 @@ namespace PBBox.Core.AssetManagement
                 Log.Error($"Asset '{Key}' is still loading. Cannot release it now.", LogTag, Log.PBBoxLoggerName);
                 return false;
             }
-            if (UnloadImpl())
+            if (UnloadAsset())
             {
                 _asset = null;
 #if PB_TEST_LOG || UNITY_EDITOR
@@ -210,11 +238,11 @@ namespace PBBox.Core.AssetManagement
             return false;
         }
 
-        protected abstract TAsset LoadImpl<TAsset>() where TAsset : class;
-        protected abstract IList<TAsset> LoadAllImpl<TAsset>() where TAsset : class;
-        protected abstract Task<TAsset> LoadAsyncImpl<TAsset>() where TAsset : class;
-        protected abstract Task<IList<TAsset>> LoadAllAsyncImpl<TAsset>(Action<TAsset> onLoadOne) where TAsset : class;
-        protected abstract bool UnloadImpl();
+        protected abstract TAsset LoadAsset<TAsset>() where TAsset : class;
+        protected abstract IList<TAsset> LoadAssetList<TAsset>() where TAsset : class;
+        protected abstract Task<TAsset> LoadAssetAsync<TAsset>() where TAsset : class;
+        protected abstract Task<IList<TAsset>> LoadAssetListAysnc<TAsset>(Action<TAsset> onLoadOne) where TAsset : class;
+        protected abstract bool UnloadAsset();
         protected abstract void OnDispose();
 
         void IDisposable.Dispose()

@@ -8,9 +8,10 @@ namespace PBBox.Core.Events
     /// <summary>
     /// PBBox内置的一些事件
     /// </summary>
-    public static partial class GlobalEvents
+    public static partial class PBEvents
     {
         internal static EventSubject<FrameUpdateEvent> FrameUpdateSubject { get; private set; } = null;
+        internal static EventSubject<FrameUpdateEvent> FrameLateUpdateSubject { get; private set; } = null;
         internal static EventSubject ApplicationQuitSubject { get; private set; } = null;
 
         /// <summary>
@@ -25,6 +26,21 @@ namespace PBBox.Core.Events
                     FrameUpdateSubject = new EventSubject<FrameUpdateEvent>();
                 }
                 return FrameUpdateSubject;
+            }
+        }
+
+        /// <summary>
+        /// LateUpdate事件，在帧更新事件之后触发
+        /// </summary>
+        public static IEventSubjectIn<FrameUpdateEvent> OnFrameLateUpdate
+        {
+            get
+            {
+                if (FrameLateUpdateSubject == null)
+                {
+                    FrameLateUpdateSubject = new EventSubject<FrameUpdateEvent>();
+                }
+                return FrameLateUpdateSubject;
             }
         }
 

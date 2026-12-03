@@ -21,7 +21,7 @@ namespace PBBox.Core.AssetManagement.Unity
         {
         }
 
-        protected override TAsset LoadImpl<TAsset>()
+        protected override TAsset LoadAsset<TAsset>()
         {
             if (!m_Handler.IsValid())
             {
@@ -30,7 +30,7 @@ namespace PBBox.Core.AssetManagement.Unity
             return m_Handler.WaitForCompletion() as TAsset;
         }
 
-        protected override async Task<TAsset> LoadAsyncImpl<TAsset>()
+        protected override async Task<TAsset> LoadAssetAsync<TAsset>()
         {
             if (!m_Handler.IsValid())
             {
@@ -40,7 +40,7 @@ namespace PBBox.Core.AssetManagement.Unity
             return task;
         }
 
-        protected override IList<TAsset> LoadAllImpl<TAsset>()
+        protected override IList<TAsset> LoadAssetList<TAsset>()
         {
             if (!m_Handler.IsValid())
             {
@@ -49,7 +49,7 @@ namespace PBBox.Core.AssetManagement.Unity
             return m_Handler.WaitForCompletion() as IList<TAsset>;
         }
 
-        protected override async Task<IList<TAsset>> LoadAllAsyncImpl<TAsset>(System.Action<TAsset> onLoadOne)
+        protected override async Task<IList<TAsset>> LoadAssetListAysnc<TAsset>(System.Action<TAsset> onLoadOne)
         {
             if (!m_Handler.IsValid())
             {
@@ -58,7 +58,7 @@ namespace PBBox.Core.AssetManagement.Unity
             return await m_Handler.Task as IList<TAsset>;
         }
 
-        protected override bool UnloadImpl()
+        protected override bool UnloadAsset()
         {
             if (m_Handler.IsValid())
             {

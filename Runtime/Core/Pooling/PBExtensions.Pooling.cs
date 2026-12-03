@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using PBBox.Core.Pooling;
+using PBBox.Core.Timing;
 
 namespace PBBox
 {
@@ -117,11 +118,11 @@ namespace PBBox
         {
             if (enable)
             {
-                ObjectPool.RegisterAutoTrimExpried(pool);
+                ObjectPool.RegisterAutoClearExpried(pool);
             }
             else
             {
-                ObjectPool.UnregisterAutoTrimExpried(pool);
+                ObjectPool.UnregisterAutoClearExpried(pool);
             }
         }
     }

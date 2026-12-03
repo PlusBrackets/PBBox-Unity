@@ -21,7 +21,6 @@ namespace PBBox.Core.Pooling
 #endif
     public static partial class ObjectPool
     {
-
         private static IndexedList<ITimeoutCleanupPool> _autoTrimPools = new IndexedList<ITimeoutCleanupPool>(keepOrderly: false);
         private static double _lastAutoCleanupTime = 0;
         private static int _autoCleanupPoolIndex = 0;
@@ -38,14 +37,14 @@ namespace PBBox.Core.Pooling
         /// <summary>
         /// 自动修剪过期对象时轮询所有注册的对象池一圈的最小时间间隔
         /// </summary>
-        public static float AutoClearRoundMinInterval { get; set;} = 300f;
+        public static float AutoClearRoundMinInterval { get; set; } = 300f;
+
+        #region Auto Clear Expired Pools
 
         /// <summary>
         /// 注册一个对象池以启用自动修剪过期对象。
         /// </summary>
-        /// <param name="pool"></param>
-        /// <returns></returns>
-        public static bool RegisterAutoTrimExpried(ITimeoutCleanupPool pool)
+        public static bool RegisterAutoClearExpried(ITimeoutCleanupPool pool)
         {
             if (pool.IsRegisteredAutoClearn)
             {
@@ -59,11 +58,7 @@ namespace PBBox.Core.Pooling
                 {
                     _lastAutoCleanupTime = 0;
                     _autoCleanupPoolIndex = 0;
-#if UNITY_5_3_OR_NEWER
-                    _updateSubscription = GlobalEvents.OnUnityLateUpdate.Subscribe(Update, 100);
-#else
-                    _updateSubscription = PBEvents.OnFrameUpdate.Subscribe(Update, 100);
-#endif
+                    _updateSubscription = PBEvents.OnFrameLateUpdate.Subscribe(Update, 100);
                 }
                 return true;
             }
@@ -74,9 +69,7 @@ namespace PBBox.Core.Pooling
         /// <summary>
         /// 注销一个对象池以停止自动修剪过期对象。
         /// </summary>
-        /// <param name="pool"></param>
-        /// <returns></returns>
-        public static bool UnregisterAutoTrimExpried(ITimeoutCleanupPool pool)
+        public static bool UnregisterAutoClearExpried(ITimeoutCleanupPool pool)
         {
             if (!pool.IsRegisteredAutoClearn)
             {
@@ -130,10 +123,7 @@ namespace PBBox.Core.Pooling
         /// <summary>
         /// 修剪所有过期的对象池中的对象。
         /// </summary>
-        /// <param name="maxDestroyCount"></param>
-        /// <param name="perPoolMaxDestroyCount"></param>
-        /// <returns></returns>
-        public static int TrimAllExpired(int maxDestroyCount = 0)
+        public static int ClearAllExpired(int maxDestroyCount = 0)
         {
             int totalDestroyed = 0;
             maxDestroyCount = maxDestroyCount <= 0 ? int.MaxValue : maxDestroyCount;
@@ -147,6 +137,7 @@ namespace PBBox.Core.Pooling
             }
             return totalDestroyed;
         }
+        #endregion
 
         internal static ObjectPool<T> CreateGenericFactory<T>() where T : class, new()
         {

@@ -10,27 +10,13 @@ using PBBox.Core.Timing;
 namespace PBBox.Core.Pooling
 {
     /// <summary>
-    /// 基础的对象池实现，支持空闲对象过期和自动修剪
+    /// <para>基础的对象池实现，支持空闲对象过期和自动修剪</para>
+    /// <para>对象本身可通过实现IPoolRentHandler, IPoolReturnHandler, IPoolHolder接口参与对象池的租用和归还流程</para>
     /// </summary>
     /// <typeparam name="T"></typeparam>
     public sealed partial class ObjectPool<T> : IObjectPool<T>, IObjectPool, ITimeoutCleanupPool, IDisposable where T : class
     {
-        private readonly struct Entry
-        {
-            public readonly T Item;
-            public readonly double ReturnedAt;
-            public bool IsValid => Item != null;
-
-            public Entry(T item, double returnedAt)
-            {
-                Item = item;
-                ReturnedAt = returnedAt;
-            }
-
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public bool IsExpired(double now, float idleTimeout) => now - ReturnedAt >= idleTimeout;
-        }
-        
+        #region Fields
         private readonly List<Entry> _pool;
         private readonly int _listMaxSize;
         private readonly Func<T> _createFunc;
@@ -55,13 +41,12 @@ namespace PBBox.Core.Pooling
 
         public bool IsDisposed { get; private set; } = false;
 
+        #endregion
+
+        #region Constructors
         /// <summary>
         /// 初始化一个新的对象池实例
         /// </summary>
-        /// <param name="createFunc"></param>
-        /// <param name="onRent"></param>
-        /// <param name="onReturn"></param>
-        /// <param name="onDestroy"></param>
         /// <param name="initialCapacity">池的初始容量</param>
         /// <param name="maxSize">池的最大容量</param>
         /// <exception cref="ArgumentNullException"></exception>
@@ -73,10 +58,30 @@ namespace PBBox.Core.Pooling
             _onReturn = onReturn;
             _onDestroy = onDestroy;
             _listMaxSize = maxSize - 1;
+
             _idleTimeout = 600f;
             _expriedMaxDestroyCount = int.MaxValue;
             _expriedMaxDestroyRatio = null;
             _clock = Clocks.StopwatchCached;
+        }
+
+        public ObjectPool(Func<T> createFunc, ObjectPoolParams poolParams, Action<T> onRent = null, Action<T> onReturn = null, Action<T> onDestroy = null)
+        {
+            _createFunc = createFunc ?? throw new ArgumentNullException(nameof(createFunc));
+            _pool = new List<Entry>(poolParams.InitialCapacity);
+            _onRent = onRent;
+            _onReturn = onReturn;
+            _onDestroy = onDestroy;
+            _listMaxSize = poolParams.MaxSize - 1;
+
+            _idleTimeout = poolParams.IdleTimeoutSec;
+            _expriedMaxDestroyCount = poolParams.ExpriedMaxDestroyCount;
+            _expriedMaxDestroyRatio = poolParams.ExpriedMaxDestroyRatio > 0f ? poolParams.ExpriedMaxDestroyRatio : null;
+            _clock = Clocks.GetClock(poolParams.ClockType);
+            if (poolParams.AutoClearExpried)
+            {
+                SetAutoClearExpried(poolParams.AutoClearExpried);
+            }
         }
 
         /// <summary>
@@ -94,7 +99,7 @@ namespace PBBox.Core.Pooling
         }
 
         /// <summary>
-        /// 设置每次修剪时最大销毁对象比例或数量，比例优先于固定数量，设置为null表示不使用比例
+        /// 设置每次修剪时最大销毁对象比例或数量，比例优先于固定数量，设置为null或小于等于0表示不使用比例
         /// </summary>
         /// <param name="expriedMaxDestroyRatio"></param>
         /// <param name="expriedMaxDestroyCount"></param>
@@ -102,11 +107,11 @@ namespace PBBox.Core.Pooling
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ObjectPool<T> SetExpriedMaxDestroyCount(float? expriedMaxDestroyRatio, int expriedMaxDestroyCount = int.MaxValue)
         {
-            _expriedMaxDestroyRatio = expriedMaxDestroyRatio;
+            _expriedMaxDestroyRatio = expriedMaxDestroyRatio.HasValue && expriedMaxDestroyRatio.Value > 0f ? expriedMaxDestroyRatio.Value : null;
             _expriedMaxDestroyCount = expriedMaxDestroyCount;
             return this;
         }
-        
+
         /// <summary>
         /// 设置是否自动清理超时对象
         /// </summary>
@@ -119,11 +124,21 @@ namespace PBBox.Core.Pooling
             return this;
         }
 
+        public ObjectPool<T> SetParams(ObjectPoolParams poolParams)
+        {
+            SetTimeoutParam(poolParams.IdleTimeoutSec, Clocks.GetClock(poolParams.ClockType));
+            SetExpriedMaxDestroyCount(poolParams.ExpriedMaxDestroyRatio, poolParams.ExpriedMaxDestroyCount);
+            SetAutoClearExpried(poolParams.AutoClearExpried);
+            return this;
+        }
+        
+        #endregion
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private T CreateNewObj()
         {
             T obj = _createFunc();
-            if (obj is IObjectPoolHolder holder)
+            if (obj is IPoolHolder holder)
             {
                 holder.BindPool(this, obj);
             }
@@ -133,7 +148,7 @@ namespace PBBox.Core.Pooling
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void DestroyObj(T obj)
         {
-            if (obj is IObjectPoolHolder holder)
+            if (obj is IPoolHolder holder)
             {
                 holder.BindPool(null, null);
             }
@@ -194,7 +209,7 @@ namespace PBBox.Core.Pooling
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Return(T obj)
+        public bool Return(T obj)
         {
             if (obj is IPoolReturnHandler handler)
             {
@@ -216,18 +231,20 @@ namespace PBBox.Core.Pooling
                 Log.Warning($"Object pool reached max size of {_listMaxSize + 1}. Object will not be added to the pool<{typeof(T).Name}>.", nameof(ObjectPool<T>), Log.PBBoxLoggerName);
 #endif
             }
+            return true;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        void IObjectPool.Return(object obj)
+        bool IObjectPool.Return(object obj)
         {
             if (obj is T t)
             {
-                Return(t);
+                return Return(t);
             }
             else
             {
                 Log.Error($"Object of type {obj.GetType()} cannot be returned to this pool<{typeof(T).Name}>.", nameof(ObjectPool<T>), Log.PBBoxLoggerName);
+                return false;
             }
             
         }
@@ -238,7 +255,7 @@ namespace PBBox.Core.Pooling
             {
                 foreach (var entry in _pool)
                 {
-                    if(entry.Item is IObjectPoolHolder holder)
+                    if(entry.Item is IPoolHolder holder)
                     {
                         holder.BindPool(null, null);
                     }
@@ -246,7 +263,7 @@ namespace PBBox.Core.Pooling
                 }
                 if (_cachedItem.IsValid)
                 {
-                    if(_cachedItem.Item is IObjectPoolHolder holder)
+                    if(_cachedItem.Item is IPoolHolder holder)
                     {
                         holder.BindPool(null, null);
                     }
@@ -309,8 +326,24 @@ namespace PBBox.Core.Pooling
                 return;
             }
             IsDisposed = true;
-            ObjectPool.UnregisterAutoTrimExpried(this);
+            ObjectPool.UnregisterAutoClearExpried(this);
             Clear();
+        }
+
+        private readonly struct Entry
+        {
+            public readonly T Item;
+            public readonly double ReturnedAt;
+            public bool IsValid => Item != null;
+
+            public Entry(T item, double returnedAt)
+            {
+                Item = item;
+                ReturnedAt = returnedAt;
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public bool IsExpired(double now, float idleTimeout) => now - ReturnedAt >= idleTimeout;
         }
     }
 }

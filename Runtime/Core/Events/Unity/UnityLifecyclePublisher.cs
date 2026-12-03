@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 #if UNITY_5_3_OR_NEWER
+using PBBox.Core.Timing;
 using UnityEngine;
 
 namespace PBBox.Core.Events.Unity
@@ -31,22 +32,26 @@ namespace PBBox.Core.Events.Unity
 
         private void Update()
         {
-            GlobalEvents.FrameUpdateSubject?.Publish(new FrameUpdateEvent(Time.deltaTime, Time.unscaledDeltaTime, Time.timeAsDouble, Time.unscaledTimeAsDouble));
+            var ev = new FrameUpdateEvent(Time.deltaTime, Time.unscaledDeltaTime, Time.timeAsDouble, Time.unscaledTimeAsDouble);
+            Clocks.UpdateClocks(in ev);
+            PBEvents.FrameUpdateSubject?.Publish(in ev);
         }
 
         private void LateUpdate()
         {
-            GlobalEvents.UnityLateUpdateSubject?.Publish(new FrameUpdateEvent(Time.deltaTime, Time.unscaledDeltaTime, Time.timeAsDouble, Time.unscaledTimeAsDouble));
+            PBEvents.FrameLateUpdateSubject?.Publish(new FrameUpdateEvent(Time.deltaTime, Time.unscaledDeltaTime, Time.timeAsDouble, Time.unscaledTimeAsDouble));
         }
 
         private void FixedUpdate()
         {
-            GlobalEvents.UnityFixedUpdateSubject?.Publish(new FrameUpdateEvent(Time.fixedDeltaTime, Time.fixedUnscaledDeltaTime, Time.fixedTimeAsDouble, Time.fixedUnscaledTimeAsDouble));
+            var ev = new FrameUpdateEvent(Time.fixedDeltaTime, Time.fixedUnscaledDeltaTime, Time.fixedTimeAsDouble, Time.fixedUnscaledTimeAsDouble);
+            Clocks.UpdateFixedClocks(in ev);
+            PBEvents.UnityFixedUpdateSubject?.Publish(in ev);
         }
 
         private void OnApplicationQuit()
         {
-            GlobalEvents.ApplicationQuitSubject?.Publish();
+            PBEvents.ApplicationQuitSubject?.Publish();
         }
     }
 }

@@ -6,7 +6,6 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
-using UnityEngine;
 
 namespace PBBox.Core.AssetManagement
 {
@@ -24,7 +23,12 @@ namespace PBBox.Core.AssetManagement
 #endif
         protected AssetLoadType _loadType;
 
-        private int _refCount = 0;
+        [NonSerialized]
+        private Task<T> _loadingTask;
+        [NonSerialized]
+        private bool _isDisposed;
+        [NonSerialized]
+        private int? _managerVersion;
         /// <summary>
         /// 资源Key
         /// </summary>
@@ -58,84 +62,175 @@ namespace PBBox.Core.AssetManagement
 
         public bool IsVaild()
         {
-            return !string.IsNullOrEmpty(_key);
+            return !_isDisposed && !string.IsNullOrEmpty(_key);
         }
 
         /// <summary>
         /// 加载资源，如果资源已加载，则返回已加载的资源。已加载时不会额外增加引用计数。
+        /// 异步加载进行中时，同步加载的行为由资源加载器决定。
         /// </summary>
         /// <returns></returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public T GetOrLoad()
         {
-            if (_refCount == 0)
+            if (!IsVaild())
             {
-                T asset = GetOrLoadInternal();
-                _refCount++;
-                _asset = asset;
-                if (!IsVaild())
+                throw new InvalidOperationException(
+                    Log.DecoException("Cannot load an asset using an invalid or disposed handle.", "AssetHandle", Log.PBBoxLoggerName));
+            }
+            if (_asset == null)
+            {
+                string key = Key;
+                int loadType = (int)LoadType;
+                var manager = TryGetManager();
+                T asset = AcquireAsset(manager);
+                if (asset != null)
                 {
-                    Release();
+                    if (_isDisposed || _asset != null)
+                    {
+                        ReleaseExtraReference(_managerVersion, key, loadType);
+                    }
+                    else
+                    {
+                        _asset = asset;
+                    }
                 }
-                TryNormalizeRefCount();
             }
             return _asset;
         }
 
         /// <summary>
-        /// 加载资源，如果资源已加载，则返回已加载的资源。已加载时不会额外增加引用计数。
+        /// 加载资源，如果资源已加载，则返回已加载的资源。并发调用共享同一个加载任务。
+        /// 加载期间 Dispose 句柄时，加载完成后自动释放资源并返回 null。
         /// </summary>
         /// <param name="onFinish"></param>
         /// <returns></returns>
         public async Task<T> GetOrLoadAsync(Action<T> onFinish = null)
         {
-            if (_refCount == 0)
+            if (!IsVaild())
             {
-                T asset = await GetOrLoadAsyncInternal();
-                _refCount++;
-                _asset = asset;
-                if (!IsVaild())
+                throw new InvalidOperationException(
+                    Log.DecoException("Cannot load an asset using an invalid or disposed handle.", "AssetHandle", Log.PBBoxLoggerName));
+            }
+            if (_asset == null)
+            {
+                if (_loadingTask == null)
                 {
-                    Release();
+                    var manager = TryGetManager();
+                    _loadingTask = AcquireAssetAsync(manager);
                 }
-                TryNormalizeRefCount();
+                var loadingTask = _loadingTask;
+                T asset;
+                try
+                {
+                    asset = await loadingTask;
+                }
+                catch
+                {
+                    if (_loadingTask == loadingTask)
+                    {
+                        _loadingTask = null;
+                        if (_isDisposed)
+                        {
+                            _key = null;
+                        }
+                    }
+                    throw;
+                }
+                if (_loadingTask == loadingTask)
+                {
+                    _loadingTask = null;
+                    if (_isDisposed)
+                    {
+                        if (asset != null)
+                        {
+                            ReleaseExtraReference(_managerVersion, Key, (int)LoadType);
+                        }
+                        _key = null;
+                    }
+                    else if (asset != null)
+                    {
+                        if (_asset != null)
+                        {
+                            ReleaseExtraReference(_managerVersion, Key, (int)LoadType);
+                        }
+                        else
+                        {
+                            _asset = asset;
+                        }
+                    }
+                }
             }
             onFinish?.Invoke(_asset);
             return _asset;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void TryNormalizeRefCount()
+        protected abstract T AcquireAsset(IAssetManager assetManager);
+        protected abstract Task<T> AcquireAssetAsync(IAssetManager assetManager, Action<T> onFinish = null);
+
+        private IAssetManager TryGetManager()
         {
-            while (_refCount > 1)
+            if (_managerVersion.HasValue && _managerVersion.Value != IAssetManager.Version)
             {
-                _refCount--;
-                IAssetManager.InstanceRaw?.ReleaseAsset(Key, ref _asset, (int)LoadType);
+                if (_asset != null || _loadingTask != null)
+                {
+                    throw new InvalidOperationException(
+                        Log.DecoException("Asset handle version mismatch.", "AssetHandle", Log.PBBoxLoggerName));
+                }
             }
+            var manager = IAssetManager.Instance;
+            //更新version
+            _managerVersion = IAssetManager.Version;
+            return manager;
         }
 
-        protected abstract T GetOrLoadInternal();
-        protected abstract Task<T> GetOrLoadAsyncInternal(Action<T> onFinish = null);
+
+        private static void ReleaseExtraReference(int? version, string key, int loadType)
+        {
+            if (!version.HasValue || version.Value != IAssetManager.Version)
+            {
+                return;
+            }
+            IAssetManager.InstanceRaw?.ReleaseAsset(key, loadType);
+        }
 
         /// <summary>
-        /// 释放资源，减少引用计数
+        /// 释放已加载的资源，减少引用计数。不会取消正在进行的异步加载。
         /// </summary>
         public void Release()
         {
-            if (_refCount <= 0)
+            if (_asset == null)
             {
-                Log.Warning($"Attempted to release asset for key '{Key}' but it is not loaded.", nameof(AssetHandleBase<T>), Log.PBBoxLoggerName);
+                Log.Warning($"Attempted to release asset for key '{Key}' but it is not loaded.", "AssetHandle", Log.PBBoxLoggerName);
                 return;
             }
-            _refCount--;
-            IAssetManager.InstanceRaw?.ReleaseAsset(Key, ref _asset, (int)LoadType);
+            if (!_managerVersion.HasValue || _managerVersion.Value != IAssetManager.Version)
+            {
+                Log.Warning($"Attempted to release asset for key '{Key}' but the manager version is outdated.", "AssetHandle", Log.PBBoxLoggerName);
+            }
+            else
+            {
+                IAssetManager.InstanceRaw?.ReleaseAsset(Key, ref _asset, (int)LoadType);
+            }
             _asset = null;
         }
 
         public void Dispose()
         {
-            Release();
-            _key = null;
+            if (_isDisposed)
+            {
+                return;
+            }
+            _isDisposed = true;
+            if (_asset != null)
+            {
+                Release();
+            }
+            if (_loadingTask == null)
+            {
+                _key = null;
+            }
+            _managerVersion = null;
         }
     }
 
@@ -153,15 +248,15 @@ namespace PBBox.Core.AssetManagement
         public AssetHandle(AssetHandle<T> other) : base(other._key, other._loadType) { }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected override T GetOrLoadInternal()
+        protected override T AcquireAsset(IAssetManager manager)
         {
-            return IAssetManager.Instance.AcquireAsset<T>(Key, LoadType);
+            return manager.AcquireAsset<T>(Key, LoadType);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected override Task<T> GetOrLoadAsyncInternal(Action<T> onFinish = null)
+        protected override Task<T> AcquireAssetAsync(IAssetManager manager, Action<T> onFinish = null)
         {
-            return IAssetManager.Instance.AcquireAssetAsync<T>(Key, LoadType, onFinish);
+            return manager.AcquireAssetAsync<T>(Key, LoadType, onFinish);
         }
 
         public override string ToString()
@@ -183,15 +278,15 @@ namespace PBBox.Core.AssetManagement
         public AssetListHandle(AssetListHandle<T> other) : base(other._key, other._loadType) { }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected override IList<T> GetOrLoadInternal()
+        protected override IList<T> AcquireAsset(IAssetManager manager)
         {
-            return IAssetManager.Instance.AcquireAssetList<T>(Key, LoadType);
+            return manager.AcquireAssetList<T>(Key, LoadType);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected override Task<IList<T>> GetOrLoadAsyncInternal(Action<IList<T>> onFinish = null)
+        protected override Task<IList<T>> AcquireAssetAsync(IAssetManager manager, Action<IList<T>> onFinish = null)
         {
-            return IAssetManager.Instance.AcquireAssetListAsync<T>(Key, LoadType, onFinish);
+            return manager.AcquireAssetListAsync<T>(Key, LoadType, onFinish);
         }
 
         public override string ToString()

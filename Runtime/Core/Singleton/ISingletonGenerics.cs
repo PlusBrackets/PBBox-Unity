@@ -29,6 +29,7 @@ namespace PBBox.Core.Singletons
         /// 如果实例已创建，则返回实例，否则返回null
         /// </summary>
         public static T InstanceRaw => s_Instance.IsValueCreated ? s_Instance.Value : null;
+        public static int Version { get; private set; } = 0;
 
         /// <summary>
         /// 获得Instance，若无则创建
@@ -87,6 +88,7 @@ namespace PBBox.Core.Singletons
                     instance = Activator.CreateInstance<T>();
                 }
             }
+            Version++;
             if (instance != null)
             {
                 if (instance is ISingletonCreateHandler handler)
@@ -143,7 +145,12 @@ namespace PBBox.Core.Singletons
             {
                 return;
             }
-            s_Instance = new Lazy<T>(() => newInstance);
+            s_Instance = new Lazy<T>(() =>
+            {
+                Version++;
+                return newInstance;
+            }
+                );
             if (s_Instance.Value is ISingletonCreateHandler handler)
             {
                 handler.OnCreateAsSingleton();

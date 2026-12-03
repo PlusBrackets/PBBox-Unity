@@ -3,11 +3,12 @@
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 #if UNITY_5_3_OR_NEWER
-using UnityEngine;
 using PBBox.Core.Events;
+using Unity.Scripting.LifecycleManagement;
 
 namespace PBBox.Core.Timing
 {
+    [AutoStaticsCleanup]
     public static partial class Clocks
     {
         private static Clock _unityUnscaleTime = new Clock();
@@ -17,22 +18,13 @@ namespace PBBox.Core.Timing
         /// </summary>
         public static IDeltaClock UnityUnscaleTime => _unityUnscaleTime;
         
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void InitUnity()
+        static partial void UpdateOtherClocks(in FrameUpdateEvent ev)
         {
-            GlobalEvents.OnFrameUpdate.Subscribe(OnFrameUpdate, -100);
-            GlobalEvents.OnUnityFixedUpdate.Subscribe(OnFixedUpdate, -100);
-        }
-
-        private static void OnFrameUpdate(in FrameUpdateEvent ev)
-        {
-            _gameTime.Update(ev.TotalTime);
-            UpdateCachedClocks();
+            _unityUnscaleTime.Update(ev.UnscaledTotalTime);
         }
         
-        private static void OnFixedUpdate(in FrameUpdateEvent ev)
+        internal static void UpdateFixedClocks(in FrameUpdateEvent ev)
         {
-            _unityUnscaleTime.Update(ev.TotalTime);
         }
     }
 }

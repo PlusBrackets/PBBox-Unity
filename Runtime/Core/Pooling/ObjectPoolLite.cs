@@ -129,12 +129,14 @@ namespace PBBox.Core.Pooling
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Return(T obj)
+        public bool Return(T obj)
         {
             if (!TryReturn(obj))
             {
                 Log.Warning($"Object pool reached max size of {_listMaxSize + 1}. Object will not be added to the pool<{typeof(T).Name}>.", nameof(ObjectPoolLite<T>), Log.PBBoxLoggerName);
+                return false;
             }
+            return true;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -154,15 +156,16 @@ namespace PBBox.Core.Pooling
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        void IObjectPool.Return(object obj)
+        bool IObjectPool.Return(object obj)
         {
             if (obj is T t)
             {
-                Return(t);
+                return Return(t);
             }
             else
             {
                 Log.Error($"Object of type {obj.GetType()} cannot be returned to this pool<{typeof(T).Name}>.", nameof(ObjectPoolLite<T>), Log.PBBoxLoggerName);
+                return false;
             }
         }
     }

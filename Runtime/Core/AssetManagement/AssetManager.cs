@@ -36,11 +36,7 @@ namespace PBBox.Core.AssetManagement
             //ReleaseStrategy = AssetReleaseStrategy.DefaultAuto;
             RegisterDefaultUnloadStrategy();
             RegisterLoaderFactories();
-#if UNITY_5_3_OR_NEWER
-            _updateSubscription = GlobalEvents.OnUnityLateUpdate.Subscribe(OnUpdate, 100);
-#else
-            _updateSubscription = PBEvents.OnFrameUpdate.Subscribe(OnUpdate, 100);
-#endif
+            _updateSubscription = PBEvents.OnFrameLateUpdate.Subscribe(OnUpdate, 100);
         }
 
         void ISingletonDestroyHandler.OnDestroyAsSingleton()

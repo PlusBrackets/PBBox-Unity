@@ -2,6 +2,8 @@
 // Copyright (c) 2016-2026 PlusBrackets
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
+using PBBox.Core.Events;
+
 namespace PBBox.Core.Timing
 {
     /// <summary>
@@ -39,13 +41,57 @@ namespace PBBox.Core.Timing
         /// </summary>
         public static IDeltaClock DateTimeCached => _dateTimeCached;
 
-        /// <summary>
-        /// 主动更新缓存时钟的时间
-        /// </summary>
-        public static void UpdateCachedClocks()
+        internal static void UpdateClocks(in FrameUpdateEvent ev)
         {
+            _gameTime.Update(ev.TotalTime);
             _stopwatchCached.Update(Stopwatch.Now);
             _dateTimeCached.Update(DateTime.Now);
+            UpdateOtherClocks(ev);
+        }
+
+        static partial void UpdateOtherClocks(in FrameUpdateEvent ev);
+
+        /// <summary>
+        /// 获取指定类型的时钟实例，可从GetClock方法获取对应的静态时钟实例
+        /// </summary>
+        public enum ClockType
+        {
+            /// <summary>
+            /// 表示一个始终为零的时钟实例
+            /// </summary>
+            Zero = -1,
+            /// <summary>
+            /// 表示外部默认的时钟实例
+            /// </summary>
+            Default,
+            GameTime,
+            Stopwatch,
+            StopwatchCached,
+            DateTime,
+            DateTimeCached,
+#if UNITY_5_3_OR_NEWER
+            UnityUnscaleTime = 100,
+#endif
+            Custom = 200
+        }
+        
+        public static IClock GetClock(ClockType type, IClock defaultClock = null, IClock customClock = null)
+        {
+            return type switch
+            {
+                ClockType.Zero => Zero,
+                ClockType.Default => defaultClock,
+                ClockType.GameTime => GameTime,
+                ClockType.Stopwatch => Stopwatch,
+                ClockType.StopwatchCached => StopwatchCached,
+                ClockType.DateTime => DateTime,
+                ClockType.DateTimeCached => DateTimeCached,
+#if UNITY_5_3_OR_NEWER
+                ClockType.UnityUnscaleTime => UnityUnscaleTime,
+#endif
+                ClockType.Custom => customClock,
+                _ => null,
+            };
         }
 
     }

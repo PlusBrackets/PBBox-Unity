@@ -20,12 +20,12 @@ namespace PBBox.Core.AssetManagement.Unity
         {
         }
 
-        protected override TAsset LoadImpl<TAsset>()
+        protected override TAsset LoadAsset<TAsset>()
         {
             return Resources.Load(Key, typeof(TAsset)) as TAsset;
         }
 
-        protected override async Task<TAsset> LoadAsyncImpl<TAsset>()
+        protected override async Task<TAsset> LoadAssetAsync<TAsset>()
         {
             var tcs = new TaskCompletionSource<TAsset>();
             Resources.LoadAsync(Key, typeof(TAsset)).completed += (op) =>
@@ -42,16 +42,16 @@ namespace PBBox.Core.AssetManagement.Unity
             return await tcs.Task;
         }
 
-        protected override IList<TAsset> LoadAllImpl<TAsset>()
+        protected override IList<TAsset> LoadAssetList<TAsset>()
         {
             var array = Resources.LoadAll(Key, typeof(TAsset));
             return ConvertToList<TAsset>(array);
         }
 
-        protected override Task<IList<TAsset>> LoadAllAsyncImpl<TAsset>(System.Action<TAsset> onLoadOne)
+        protected override Task<IList<TAsset>> LoadAssetListAysnc<TAsset>(System.Action<TAsset> onLoadOne)
         {
             // Unity's Resources API does not support async loading for multiple assets.
-            var result = LoadAllImpl<TAsset>();
+            var result = LoadAssetList<TAsset>();
             if (onLoadOne != null)
             {
                 foreach (var asset in result)
@@ -62,7 +62,7 @@ namespace PBBox.Core.AssetManagement.Unity
             return Task.FromResult(result);
         }
 
-        protected override bool UnloadImpl()
+        protected override bool UnloadAsset()
         {
             if (IsAssetVaild())
             {
