@@ -16,34 +16,42 @@ namespace PBBox.Core.AssetManagement.Unity
     {
         protected override string LogTag => "ResourcesLoader";
 
-        public ResourcesAssetLoaderNew(string key) : base(key)
+        public ResourcesAssetLoaderNew(AssetKey key) : base(key)
         {
         }
 
         protected override AssetOperate<T> CreateOperate<T>()
         {
-            return new AssetOperate<T>();
+            return new AssetOperate<T>(Key);
         }
 
 
         protected override TAsset LoadAsset<TAsset>()
         {
-            return Resources.Load(Key, typeof(TAsset)) as TAsset;
+            return Resources.Load(Key.Path, typeof(TAsset)) as TAsset;
         }
 
         protected override IList<TAsset> LoadAssetList<TAsset>()
         {
-            var array = Resources.LoadAll(Key, typeof(TAsset));
+            var array = Resources.LoadAll(Key.Path, typeof(TAsset));
             return ConvertToList<TAsset>(array);
         }
 
         protected override void LoadAssetAsync<TAsset>(System.Action<TAsset> onFinish)
         {
-            Resources.LoadAsync(Key, typeof(TAsset)).completed += (op) =>
+            Resources.LoadAsync(Key.Path, typeof(TAsset)).completed += (op) =>
             {
                 if (op is ResourceRequest request)
                 {
-                    onFinish?.Invoke(request.asset as TAsset);
+                    if (IsDisposed)
+                    {
+                        onFinish?.Invoke(default);
+                        TryUnloadAssetInternal(request.asset);
+                    }
+                    else
+                    {
+                        onFinish?.Invoke(request.asset as TAsset);
+                    }
                 }
                 else
                 {
@@ -55,7 +63,7 @@ namespace PBBox.Core.AssetManagement.Unity
         protected override void LoadAssetListAsync<TAsset>(System.Action<IList<TAsset>> onFinish, System.Action<TAsset> onLoadOne)
         {
             Log.Warning("Resources API does not support async loading for multiple assets.", LogTag, Log.PBBoxLoggerName);
-            var array = Resources.LoadAll(Key, typeof(TAsset));
+            var array = Resources.LoadAll(Key.Path, typeof(TAsset));
             var result = ConvertToList<TAsset>(array);
             if (onLoadOne != null)
             {
@@ -69,25 +77,25 @@ namespace PBBox.Core.AssetManagement.Unity
         
         protected override bool UnloadAsset()
         {
-            if (IsAssetVaild())
+            if (IsAssetValid())
             {
                 var cachedAsset = CachedAsset;
                 if (cachedAsset is Object asset)
                 {
-                    TryUnloadAsset(asset);
+                    TryUnloadAssetInternal(asset);
                 }
                 else if (cachedAsset is IList assetList)
                 {
                     foreach (var item in assetList)
                     {
-                        TryUnloadAsset(item);
+                        TryUnloadAssetInternal(item);
                     }
                 }
             }
             return true;
         }
 
-        protected void TryUnloadAsset(object asset)
+        protected void TryUnloadAssetInternal(object asset)
         {
             if (asset is GameObject || asset is Component)
             {
@@ -100,16 +108,18 @@ namespace PBBox.Core.AssetManagement.Unity
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public override bool IsAssetVaild()
+        public override bool IsAssetValid()
         {
-            return base.IsAssetVaild() && IsAssetVaildUnity();
+            return base.IsAssetValid() && IsAssetValidUnity();
         }
 
         protected override void OnDispose()
         {
             if (!TryUnloadAsset())
             {
-                //TODO 卸载失败，等待或强制Unload
+                //卸载失败，强制Unload
+                Log.Error(LogTag, $"Failed to unload asset on Dispose, try force unload '{Key}'.");
+                UnloadAsset();
             }
         }
     }

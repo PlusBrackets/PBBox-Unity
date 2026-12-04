@@ -13,7 +13,7 @@ namespace PBBox.Core.AssetManagement
     public abstract partial class AssetLoaderNew
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected bool IsAssetVaildUnity()
+        protected bool IsAssetValidUnity()
         {
             if (CachedAsset is Object unityObject)
             {

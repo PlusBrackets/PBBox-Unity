@@ -8,18 +8,18 @@ using System.Threading.Tasks;
 namespace PBBox.Core.AssetManagement
 {
     [System.Serializable]
-    public struct AssetKey
+    public partial struct AssetKey
     {
 #if UNITY_5_3_OR_NEWER
         [UnityEngine.SerializeField]
 #endif
-        private string _key;
+        private string _path;
 #if UNITY_5_3_OR_NEWER
         [UnityEngine.SerializeField]
 #endif
         private AssetLoadType _loadType;
 
-        public string Key => _key;
+        public string Path => _path;
         /// <summary>
         /// 加载方式
         /// </summary>
@@ -28,23 +28,29 @@ namespace PBBox.Core.AssetManagement
         /// 加载方式
         /// </summary>
         public AssetLoadType LoadType => _loadType;
+        public bool IsValid => !string.IsNullOrEmpty(_path);
 
         public AssetKey(string key, AssetLoadType loadType)
         {
-            _key = key;
+            _path = key;
             _loadType = loadType;
         }
 
         public AssetKey(string key, int loadTypeId)
         {
-            _key = key;
+            _path = key;
             _loadType = (AssetLoadType)loadTypeId;
         }
 
         public AssetKey(string key)
         {
-            _key = key;
+            _path = key;
             _loadType = AssetLoadType.Default;
+        }
+
+        public override string ToString()
+        {
+            return $"({_loadType}):{_path}";
         }
     }
 }

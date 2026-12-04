@@ -58,9 +58,9 @@ namespace PBBox.Core.AssetManagement
         partial void RegisterDefaultUnloadStrategy();
         partial void RegisterLoaderFactories();
 
-        public AssetHandle2<TAsset> AcquireAsset<TAsset>(string key, int loadType) where TAsset : class
+        public AssetHandle2<TAsset> AcquireAsset<TAsset>(AssetKey key) where TAsset : class
         {
-            var loader = GetLoader(key, loadType);
+            var loader = GetLoader(key);
             if (loader != null)
             {
                 try
@@ -81,9 +81,9 @@ namespace PBBox.Core.AssetManagement
             }
         }
 
-        public AssetHandle2<IList<TAsset>> AcquireAssetList<TAsset>(string key, int loadType) where TAsset : class
+        public AssetHandle2<IList<TAsset>> AcquireAssetList<TAsset>(AssetKey key) where TAsset : class
         {
-            var loader = GetLoader(key, loadType);
+            var loader = GetLoader(key);
             if (loader != null)
             {
                 try
@@ -104,9 +104,9 @@ namespace PBBox.Core.AssetManagement
             }
         }
 
-        public AssetHandle2<TAsset> AcquireAssetAsync<TAsset>(string key, int loadType, Action<TAsset> callBack = null) where TAsset : class
+        public AssetHandle2<TAsset> AcquireAssetAsync<TAsset>(AssetKey key, Action<TAsset> callBack = null) where TAsset : class
         {
-            var loader = GetLoader(key, loadType);
+            var loader = GetLoader(key);
             if (loader != null)
             {
                 try
@@ -127,9 +127,9 @@ namespace PBBox.Core.AssetManagement
             }
         }
 
-        public AssetHandle2<IList<TAsset>> AcquireAssetListAsync<TAsset>(string key, int loadType, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
+        public AssetHandle2<IList<TAsset>> AcquireAssetListAsync<TAsset>(AssetKey key, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
         {
-            var loader = GetLoader(key, loadType);
+            var loader = GetLoader(key);
             if (loader != null)
             {
                 try
@@ -150,48 +150,48 @@ namespace PBBox.Core.AssetManagement
             }
         }
 
-        public void ReleaseAsset<TAsset>(string key, ref TAsset asset, int loadType) where TAsset : class
+        public bool ReleaseAsset<T>(AssetKey key, T asset) where T : class
         {
-            var loader = GetLoader(key, loadType);
-            if (loader != null)
-            {
-                // 检查传入的asset是否与loader中加载的资源一致
-                if (loader.CachedAsset as TAsset != asset)
-                {
-                    Log.Error($"The asset provided for release does not match the loaded asset for key '{key}'. Loader asset Type: {loader.CachedAsset?.GetType().Name}, Provided asset Type: {asset?.GetType().Name}", nameof(IAssetManager), Log.PBBoxLoggerName);
-                    return;
-                }
-                asset = null;
-                loader.ReleaseAsset();
-                //尝试根据释放策略卸载资源
-                TryUnloadAssetWithStrategy(loader);
-            }
-            else
+            var loader = GetLoader(key);
+            if (loader == null)
             {
                 Log.Error($"AssetLoader '{key}' not found.", nameof(IAssetManager), Log.PBBoxLoggerName);
+                return false;
             }
+            if (!loader.ReleaseAsset(asset))
+            {
+                return false;
+            }
+            asset = null;
+            //尝试根据释放策略卸载资源
+            TryUnloadAssetWithStrategy(loader);
+            return true;
         }
 
-        public void ReleaseAsset(string key, int loadType)
+        public bool ReleaseAsset<T>(AssetHandle2<T> handle) where T : class
         {
-            var loader = GetLoader(key, loadType);
+            if (!handle.IsValid)
+            {
+                return false;
+            }
+            var key = handle.Key;
+            if (!handle.Release())
+            {
+                return false;
+            }
+            var loader = GetLoader(key);
             if (loader != null)
             {
-                loader.ReleaseAsset();
-                //尝试根据释放策略卸载资源
                 TryUnloadAssetWithStrategy(loader);
             }
-            else
-            {
-                Log.Error($"AssetLoader '{key}' not found.", nameof(IAssetManager), Log.PBBoxLoggerName);
-            }
+            return true;
         }
 
         private void TryUnloadAssetWithStrategy(IAssetLoader loader)
         {
-            if (loader.ReferenceCount > 0 || UnloadStrategy.IsManual)
+            if (loader.ReferenceCount > 0 || UnloadStrategy.IsManual || loader.CachedAsset == null)
             {
-                //还有引用，或者是手动释放策略，不需要卸载
+                //还有引用，或者是手动释放策略，或未加载成功，不需要卸载
                 return;
             }
             if (!loader.IsLoading)
@@ -201,6 +201,7 @@ namespace PBBox.Core.AssetManagement
                     if (loader.TryUnloadAsset())
                     {
                         _pendingUnloadList.Remove(loader);
+                        _curUnloadedAssetCountOnFrame++;
                         return;
                     }
                 }
@@ -228,9 +229,9 @@ namespace PBBox.Core.AssetManagement
             }
         }
 
-        public bool TryUnloadUnusedAsset(string key, int loadType)
+        public bool TryUnloadUnusedAsset(AssetKey key)
         {
-            var loader = GetLoader(key, loadType);
+            var loader = GetLoader(key);
             if (loader != null && loader.ReferenceCount <= 0 && !loader.IsLoading)
             {
                 if (loader.TryUnloadAsset())
@@ -257,7 +258,6 @@ namespace PBBox.Core.AssetManagement
         private void OnUpdate(in FrameUpdateEvent ev)
         {
             var currentTimeSec = Clocks.StopwatchCached.Now;
-            _curUnloadedAssetCountOnFrame = 0;
             if (currentTimeSec - _lastUnloadUpdateTimeSec < UnloadStrategy.IntervalSec)
             {
                 //未到更新间隔，跳过本次卸载
@@ -304,6 +304,7 @@ namespace PBBox.Core.AssetManagement
             {
                 _lastUnloadUpdateTimeSec = currentTimeSec;
             }
+            _curUnloadedAssetCountOnFrame = 0;
         }
     }
 }

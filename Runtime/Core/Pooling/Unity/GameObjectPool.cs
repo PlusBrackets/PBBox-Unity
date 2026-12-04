@@ -24,8 +24,8 @@ namespace PBBox.Core.Pooling.Unity
         #region Fields
         private ObjectPool<PoolEntry> _pool;
         private Dictionary<GameObject, PoolEntry> _activeItems = new Dictionary<GameObject, PoolEntry>(ReferenceComparer<GameObject>.Instance);
-        private readonly GameObject _prefab;
-        private readonly AssetHandle<GameObject> _prefabHandle;
+        private GameObject _prefab;
+        private readonly AssetRef<GameObject> _prefabHandle;
         private readonly bool _isGoActiveOnRent;
         private readonly bool _isGoUnactiveOnReturn;
         private readonly bool _trackActiveItemDestroy;
@@ -42,7 +42,7 @@ namespace PBBox.Core.Pooling.Unity
         /// <summary>
         /// 获取对象池使用的预制体，若AssetHandler未加载，则返回null。
         /// </summary>
-        public GameObject Prefab => _prefab ?? _prefabHandle?.Asset;
+        public GameObject Prefab => _prefab;
 
         public bool IsDisposed { get; private set; } = false;
 
@@ -68,7 +68,7 @@ namespace PBBox.Core.Pooling.Unity
         public GameObjectPool(AssetKey assetKey, bool isGoActiveOnRent = true, bool isGoUnactiveOnReturn = true, bool trackActiveItemDestroy = false, int initialCapacity = 10, int maxSize = 10000)
         {
             _prefab = null;
-            _prefabHandle = new AssetHandle<GameObject>(assetKey);
+            _prefabHandle = new AssetRef<GameObject>(assetKey);
             _isGoActiveOnRent = isGoActiveOnRent;
             _isGoUnactiveOnReturn = isGoUnactiveOnReturn;
             _trackActiveItemDestroy = trackActiveItemDestroy;
@@ -88,7 +88,7 @@ namespace PBBox.Core.Pooling.Unity
         public GameObjectPool(AssetKey assetKey, GameObjectPoolParams poolParams)
         {
             _prefab = null;
-            _prefabHandle = new AssetHandle<GameObject>(assetKey);
+            _prefabHandle = new AssetRef<GameObject>(assetKey);
             _isGoActiveOnRent = poolParams.IsGoActiveOnRent;
             _isGoUnactiveOnReturn = poolParams.IsGoUnactiveOnReturn;
             _trackActiveItemDestroy = poolParams.TrackActiveItemDestroy;
@@ -152,7 +152,10 @@ namespace PBBox.Core.Pooling.Unity
             {
                 return this;
             }
-            await _prefabHandle.GetOrLoadAsync();
+            if (_prefab == null)
+            {
+                _prefab = await _prefabHandle.GetOrLoadAsync();
+            }
             return this;
         }
 
@@ -165,7 +168,10 @@ namespace PBBox.Core.Pooling.Unity
             {
                 return this;
             }
-            _prefabHandle.GetOrLoad();
+            if (_prefab == null)
+            {
+                _prefab = _prefabHandle.GetOrLoad();
+            }
             return this;
         }
 

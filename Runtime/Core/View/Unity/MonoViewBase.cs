@@ -30,7 +30,7 @@ namespace PBBox.Core.Views.Unity
             }
         }
 
-        public bool IsVaild()
+        public bool IsValid()
         {
             return this != null && m_Controller != null;
         }

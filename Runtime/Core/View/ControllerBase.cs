@@ -28,7 +28,7 @@ namespace PBBox.Core.Views
 
         public virtual bool HasView()
         {
-            return m_View != null && m_View.IsVaild();
+            return m_View != null && m_View.IsValid();
         }
         public virtual IView GetView()
         {

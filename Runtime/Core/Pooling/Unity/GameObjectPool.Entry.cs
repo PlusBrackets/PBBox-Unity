@@ -13,7 +13,7 @@ namespace PBBox.Core.Pooling.Unity
     {
         private PoolEntry CreateEntry()
         {
-            var prefab = _prefab ?? _prefabHandle?.GetOrLoad();
+            var prefab = _prefab != null ? _prefab : _prefab = _prefabHandle?.GetOrLoad();
             if (prefab == null)
             {
                 throw new InvalidOperationException("Prefab is null.");

@@ -18,20 +18,20 @@ namespace PBBox.Core.AssetManagement.Unity
         private AsyncOperationHandle m_Handler;
         protected override string LogTag => "AddressableLoader";
         
-        public AddressableAssetLoaderNew(string key) : base(key)
+        public AddressableAssetLoaderNew(AssetKey key) : base(key)
         {
         }
 
         protected override AssetOperate<T> CreateOperate<T>()
         {
-            return new AssetOperate<T>();
+            return new AssetOperate<T>(Key);
         }
 
         protected override TAsset LoadAsset<TAsset>()
         {
-            if (!m_Handler.IsValid())
+            if (!m_Handler.IsValid() || m_Handler.Status == AsyncOperationStatus.Failed)
             {
-                m_Handler = Addressables.LoadAssetAsync<TAsset>(Key);
+                m_Handler = Addressables.LoadAssetAsync<TAsset>(Key.Path);
             }
             if (m_Handler.IsDone)
             {
@@ -43,9 +43,9 @@ namespace PBBox.Core.AssetManagement.Unity
 
         protected override IList<TAsset> LoadAssetList<TAsset>()
         {
-            if (!m_Handler.IsValid())
+            if (!m_Handler.IsValid() || m_Handler.Status == AsyncOperationStatus.Failed)
             {
-                m_Handler = Addressables.LoadAssetsAsync<TAsset>(Key, null);
+                m_Handler = Addressables.LoadAssetsAsync<TAsset>(Key.Path, null);
             }
             if (m_Handler.IsDone)
             {
@@ -56,9 +56,9 @@ namespace PBBox.Core.AssetManagement.Unity
 
         protected override void LoadAssetAsync<TAsset>(Action<TAsset> onFinish)
         {
-            if (!m_Handler.IsValid())
+            if (!m_Handler.IsValid() || m_Handler.Status == AsyncOperationStatus.Failed)
             {
-                m_Handler = Addressables.LoadAssetAsync<TAsset>(Key);
+                m_Handler = Addressables.LoadAssetAsync<TAsset>(Key.Path);
             }
             if (m_Handler.IsDone)
             {
@@ -73,9 +73,9 @@ namespace PBBox.Core.AssetManagement.Unity
 
         protected override void LoadAssetListAsync<TAsset>(Action<IList<TAsset>> onFinish, Action<TAsset> onLoadOne)
         {
-            if (!m_Handler.IsValid())
+            if (!m_Handler.IsValid() || m_Handler.Status == AsyncOperationStatus.Failed)
             {
-                m_Handler = Addressables.LoadAssetsAsync<TAsset>(Key, onLoadOne);
+                m_Handler = Addressables.LoadAssetsAsync<TAsset>(Key.Path, onLoadOne);
             }
             if (m_Handler.IsDone)
             {
@@ -99,16 +99,18 @@ namespace PBBox.Core.AssetManagement.Unity
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public override bool IsAssetVaild()
+        public override bool IsAssetValid()
         {
-            return base.IsAssetVaild() && IsAssetVaildUnity();
+            return base.IsAssetValid() && IsAssetValidUnity();
         }
 
         protected override void OnDispose()
         {
             if (!TryUnloadAsset())
             {
-                //TODO 卸载失败，等待或强制Unload
+                //卸载失败，强制Unload
+                Log.Error(LogTag, $"Failed to unload asset on Dispose, try force unload '{Key}'.");
+                UnloadAsset();
             }
         }
 

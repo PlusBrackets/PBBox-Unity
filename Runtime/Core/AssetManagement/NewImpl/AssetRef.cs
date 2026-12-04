@@ -7,56 +7,75 @@ using System.Threading.Tasks;
 
 namespace PBBox.Core.AssetManagement
 {
+    [Serializable]
     public class AssetRef<T> : IDisposable where T : class
     {
 #if UNITY_5_3_OR_NEWER
         [UnityEngine.SerializeField, UnityEngine.Tooltip("资源加载器的键，一般是资源的路径。")]
 #endif
-        protected string _key;
+        protected AssetKey _key;
 
-#if UNITY_5_3_OR_NEWER
-        [UnityEngine.SerializeField, UnityEngine.Tooltip("资源加载器的类型。")]
-#endif
-        protected AssetLoadType _loadType;
-
-        // Implementation goes here
+        [NonSerialized]
         private AssetHandle2<T> _handle;
+        [NonSerialized]
         private bool _isDisposed;
-        public T Asset => _handle.Asset;
-        public bool IsValid => !_isDisposed && _handle.IsValid;
 
-        public AssetRef(string key, AssetLoadType loadType)
+        public AssetKey Key => _key;
+        public T Asset => _handle.Asset;
+        /// <summary>
+        /// 是否有效，未被释放、资源已加载或正在加载中、且未过期
+        /// </summary>
+        public bool IsValid => !_isDisposed && _handle.IsValid;
+        /// <summary>
+        /// 是否有效且存在资源实例
+        /// </summary>
+        public bool IsAssetValid => !_isDisposed && _handle.IsAssetValid;
+
+        public AssetRef(AssetKey key)
         {
             _key = key;
-            _loadType = loadType;
         }
 
-        public AssetRef(string key, int loadType) : this(key, (AssetLoadType)loadType)
+        public AssetRef(string path, int loadType) : this(new AssetKey(path, loadType))
         {
         }
 
-        public AssetRef(AssetKey assetKey) : this(assetKey.Key, assetKey.LoadType)
+        public AssetRef(string path, AssetLoadType loadType = AssetLoadType.Default) : this(new AssetKey(path, loadType))
         {
         }
 
         public T GetOrLoad()
         {
-            if (!_handle.IsValid || _handle.IsLoading)
+            if (_isDisposed)
             {
-                var handle = IAssetManager.Instance.AcquireAsset<T>(_key, (int)_loadType);
+                throw new ObjectDisposedException(nameof(AssetRef<T>));
+            }
+            if (!_handle.IsAssetValid || _handle.IsLoading)
+            {
+                var handle = IAssetManager.Instance.AcquireAsset<T>(_key);
                 _handle.Dispose();
                 _handle = handle;
             }
-            return _handle.Asset;
+            return _handle.IsValid ? _handle.Asset : null;
         }
 
         public Task<T> GetOrLoadAsync(Action<T> onFinish = null)
         {
-            if (!_handle.IsValid)
+            if (_isDisposed)
             {
-                _handle = IAssetManager.Instance.AcquireAssetAsync<T>(_key, (int)_loadType, onFinish);
+                throw new ObjectDisposedException(nameof(AssetRef<T>));
             }
-            return _handle.Task;
+            if (!_handle.IsAssetValid)
+            {
+                var handle = IAssetManager.Instance.AcquireAssetAsync<T>(_key, onFinish);
+                _handle.Dispose();
+                _handle = handle;
+            }
+            else
+            {
+                onFinish?.Invoke(_handle.Asset);
+            }
+            return _handle.IsValid ? _handle.Task : Task.FromResult<T>(null);
         }
 
         public void Release()

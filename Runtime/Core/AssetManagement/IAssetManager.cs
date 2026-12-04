@@ -21,7 +21,7 @@ namespace PBBox.Core.AssetManagement
         /// <param name="key"></param>
         /// <param name="loadType"></param>
         /// <returns></returns>
-        AssetHandle2<TAsset> AcquireAsset<TAsset>(string key, int loadType = (int)AssetLoadType.Default) where TAsset : class;
+        AssetHandle2<TAsset> AcquireAsset<TAsset>(AssetKey key) where TAsset : class;
         /// <summary>
         /// 获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
@@ -29,7 +29,7 @@ namespace PBBox.Core.AssetManagement
         /// <param name="key"></param>
         /// <param name="loadType"></param>
         /// <returns></returns>
-        AssetHandle2<IList<TAsset>> AcquireAssetList<TAsset>(string key, int loadType = (int)AssetLoadType.Default) where TAsset : class;
+        AssetHandle2<IList<TAsset>> AcquireAssetList<TAsset>(AssetKey key) where TAsset : class;
 
         /// <summary>
         /// 异步获取Asset并增加引用次数，如果未加载则先加载再返回
@@ -39,7 +39,7 @@ namespace PBBox.Core.AssetManagement
         /// <param name="loadType"></param>
         /// <param name="callBack"></param>
         /// <returns></returns>
-        AssetHandle2<TAsset> AcquireAssetAsync<TAsset>(string key, int loadType = (int)AssetLoadType.Default, Action<TAsset> callBack = null) where TAsset : class;
+        AssetHandle2<TAsset> AcquireAssetAsync<TAsset>(AssetKey key, Action<TAsset> callBack = null) where TAsset : class;
         /// <summary>
         /// 异步获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
@@ -48,25 +48,18 @@ namespace PBBox.Core.AssetManagement
         /// <param name="loadType"></param>
         /// <param name="onFinish"></param>
         /// <returns></returns>
-        AssetHandle2<IList<TAsset>> AcquireAssetListAsync<TAsset>(string key, int loadType = (int)AssetLoadType.Default, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class;
+        AssetHandle2<IList<TAsset>> AcquireAssetListAsync<TAsset>(AssetKey key, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class;
 
 
         /// <summary>
         /// 释放资源对象的引用计数，如果引用计数为0，则根据卸载策略进行资源卸载
         /// </summary>
-        /// <param name="key"></param>
-        /// <param name="asset">传入asset进行判定，成果release后将asset设置为null</param>
-        /// <param name="loadType"></param>
-        /// <returns></returns>
-        void ReleaseAsset<TAsset>(string key, ref TAsset asset, int loadType = (int)AssetLoadType.Default) where TAsset : class;
-
+        bool ReleaseAsset<TAsset>(AssetKey key, TAsset asset) where TAsset : class;
+        
         /// <summary>
-        /// 释放资源对象的引用计数，如果引用计数为0，则根据卸载策略进行资源卸载
+        /// 释放资源的引用计数，如果引用计数为0，则根据卸载策略进行资源卸载
         /// </summary>
-        /// <typeparam name="TAsset"></typeparam>
-        /// <param name="key"></param>
-        /// <param name="loadType"></param>
-        void ReleaseAsset(string key, int loadType = (int)AssetLoadType.Default);
+        bool ReleaseAsset<T>(AssetHandle2<T> handle) where T : class;
 
         /// <summary>
         /// 设置所有加载类型的卸载策略
@@ -84,6 +77,6 @@ namespace PBBox.Core.AssetManagement
         /// </summary>
         /// <param name="key"></param>
         /// <param name="loadTypeId"></param>
-        bool TryUnloadUnusedAsset(string key, int loadType = (int)AssetLoadType.Default);
+        bool TryUnloadUnusedAsset(AssetKey key);
     }
 }

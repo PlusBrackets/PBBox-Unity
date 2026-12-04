@@ -15,7 +15,7 @@ namespace PBBox.Core.Collections
     {
         public static readonly LinkedListRange<T> Empty = new LinkedListRange<T>(null, null);
 
-        public bool IsVaild => Start != null && End != null;
+        public bool IsValid => Start != null && End != null;
         public LinkedListNode<T> Start { get; private set; }
         public LinkedListNode<T> End { get; private set; }
         private int m_Count;
@@ -23,7 +23,7 @@ namespace PBBox.Core.Collections
         {
             get
             {
-                if (IsVaild && m_Count < 0)
+                if (IsValid && m_Count < 0)
                 {
                     m_Count = 0;
                     for (var n = Start; n != null && n != End.Next; n = n.Next)

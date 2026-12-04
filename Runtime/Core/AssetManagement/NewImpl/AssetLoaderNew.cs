@@ -12,23 +12,25 @@ namespace PBBox.Core.AssetManagement
 {
     public abstract partial class AssetLoaderNew : IAssetLoader, IDisposable
     {
-        public string Key { get; protected set; } = null;
-        public int ReferenceCount => Operate?.ReferenceCount ?? 0;
-        public double LastReleaseTime => Operate?.LastReleaseTime ?? 0.0;
-        //protected Task _loadingTask = null;
-        public bool IsLoading => Operate?.IsLoading ?? false;
+        public AssetKey Key { get; protected set; } = default;
 
         public object CachedAsset => Operate?.AssetObj;
-        protected bool IsDisposed { get; private set; } = false;
+        public bool IsDisposed { get; private set; } = false;
         protected abstract string LogTag { get; }
 
         internal IAssetOperate Operate { get; private set; }
 
-        public AssetLoaderNew(string key)
+
+        public int ReferenceCount => Operate?.ReferenceCount ?? 0;
+        public double LastReleaseTime => Operate?.LastReleaseTime ?? 0.0;
+        public bool IsLoading => Operate?.IsLoading ?? false;
+
+        public event Action<IAssetLoader, IAssetOperate> OnReferenceCountZero;
+
+        public AssetLoaderNew(AssetKey key)
         {
             Key = key;
         }
-
 
         protected abstract AssetOperate<T> CreateOperate<T>() where T : class;
         protected abstract TAsset LoadAsset<TAsset>() where TAsset : class;
@@ -39,7 +41,7 @@ namespace PBBox.Core.AssetManagement
         protected abstract void OnDispose();
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public virtual bool IsAssetVaild()
+        public virtual bool IsAssetValid()
         {
             return CachedAsset != null;
         }
@@ -51,6 +53,7 @@ namespace PBBox.Core.AssetManagement
             if (Operate == null)
             {
                 Operate = op = CreateOperate<T>();
+                Operate.OnReferenceCountDecreased += OnOperateRefCountDecreased;
             }
             else if (op == null)
             {
@@ -64,102 +67,159 @@ namespace PBBox.Core.AssetManagement
             return op;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void OnOperateRefCountDecreased(IAssetOperate operate)
+        {
+            if (operate.ReferenceCount <= 0)
+            {
+                OnReferenceCountZero?.Invoke(this, operate);
+            }
+        }
+
         public IAssetOperate<TAsset> AcquireAsset<TAsset>() where TAsset : class
         {
             //return AcquireAssetInternal<TAsset, TAsset>();
             var op = GetOrCreateAssetOperateForAcquire<TAsset>();
-            if (op.IsDone && IsAssetVaild())
+            if (!op.IsDone || !IsAssetValid())
             {
-                return op;
+                bool isloadInAsyncLoading = op.IsLoading;
+                if (!op.IsLoading)
+                {
+                    op.SetLoadStart();
+                }
+                // 即使有异步正在加载，也调用同步处理，若不支持应由LoadAsset抛出异常
+                TAsset asset = null;
+                try
+                {
+                    asset = LoadAsset<TAsset>();
+                }
+                catch
+                {
+                    if (!isloadInAsyncLoading)
+                    {
+                        // 避免占用异步加载的设置
+                        op.SetLoadCompleteSafe(asset);
+                    }
+                    throw;
+                }
+                op.SetLoadComplete(asset);
             }
-            if (!op.IsLoading)
-            {
-                op.ResetAndStartLoad();
-            }
-            // 即使有异步正在加载，也调用同步处理，若不支持应由LoadAsset抛出异常
-            var asset = LoadAsset<TAsset>();
-            op.SetLoadComplete(asset);
+            op.IncrementReferenceCount();
             return op;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IAssetOperate<IList<TAsset>> AcquireAssetList<TAsset>() where TAsset : class
         {
             var op = GetOrCreateAssetOperateForAcquire<IList<TAsset>>();
-            if (op.IsDone && IsAssetVaild())
+            if (!op.IsDone || !IsAssetValid())
             {
-                return op;
+                bool isloadInAsyncLoading = op.IsLoading;
+                if (!op.IsLoading)
+                {
+                    op.SetLoadStart();
+                }
+                // 即使有异步正在加载，也调用同步处理，若不支持应由LoadAssetList抛出异常
+                IList<TAsset> assetList = null;
+                try
+                {
+                    assetList = LoadAssetList<TAsset>();
+                }
+                catch
+                {
+                    if (!isloadInAsyncLoading)
+                    {
+                        op.SetLoadCompleteSafe(null);
+                    }
+                    throw;
+                }
+                op.SetLoadComplete(assetList);
             }
-            if (!op.IsLoading)
-            {
-                op.ResetAndStartLoad();
-            }
-            // 即使有异步正在加载，也调用同步处理，若不支持应由LoadAssetList抛出异常
-            var assetList = LoadAssetList<TAsset>();
-            op.SetLoadComplete(assetList);
+            op.IncrementReferenceCount();
             return op;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IAssetOperate<TAsset> AcquireAssetAsync<TAsset>(Action<TAsset> onFinish = null) where TAsset : class
         {
             //return AcquireAssetAsyncInternal<TAsset, TAsset>(onFinish, null);
             var op = GetOrCreateAssetOperateForAcquire<TAsset>();
-            if (op.IsDone && IsAssetVaild() || op.IsLoading)
+            op.IncrementReferenceCount();
+            if (op.IsDone && IsAssetValid())
             {
                 onFinish?.Invoke(op.Asset);
                 return op;
             }
-            op.ResetAndStartLoad();
-            LoadAssetAsync<TAsset>(asset =>
+            if (onFinish != null)
             {
-                if (!op.IsDone && op.IsLoading)
+                op.OnLoadCompleteOnce += onFinish;
+            }
+            if (!op.IsLoading)
+            {
+                op.SetLoadStart();
+                try
                 {
-                    op.SetLoadComplete(asset);
+                    LoadAssetAsync<TAsset>(asset =>
+                    {
+                        op.SetLoadCompleteSafe(asset);
+                    });
                 }
-                onFinish?.Invoke(asset);
-            });
+                catch
+                {
+                    if (op.IsLoading)
+                    {
+                        op.SetLoadCompleteSafe(null);
+                        op.DecrementReferenceCount();
+                    }
+                    throw;
+                }
+            }
             return op;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IAssetOperate<IList<TAsset>> AcquireAssetListAsync<TAsset>(Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
         {
             var op = GetOrCreateAssetOperateForAcquire<IList<TAsset>>();
-            if (op.IsDone && IsAssetVaild() || op.IsLoading)
+            op.IncrementReferenceCount();
+            if (op.IsDone && IsAssetValid())
             {
                 onFinish?.Invoke(op.Asset);
                 return op;
             }
-            op.ResetAndStartLoad();
-            LoadAssetListAsync<TAsset>(assetList =>
+            if (onFinish != null)
             {
-                if (!op.IsDone && op.IsLoading)
+                op.OnLoadCompleteOnce += onFinish;
+            }
+            if (op.IsLoading)
+            {
+                return op;
+            }
+            op.SetLoadStart();
+            try
+            {
+                LoadAssetListAsync<TAsset>(asset =>
                 {
-                    op.SetLoadComplete(assetList);
+                    op.SetLoadCompleteSafe(asset);
+                }, onLoadOne);
+            }
+            catch
+            {
+                if (op.IsLoading)
+                {
+                    op.DecrementReferenceCount();
+                    op.SetLoadCompleteSafe(null);
                 }
-                onFinish?.Invoke(assetList);
-            }, onLoadOne);
+                throw;
+            }
             return op;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void ReleaseAsset()
+        public bool ReleaseAsset<TAsset>(TAsset asset) where TAsset : class
         {
-            (Operate as IAssetRefCountOperate)?.DecreaseReference();
-        }
-        
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void ReleaseAsset<TAsset>(TAsset asset) where TAsset : class
-        {
-            var operate = Operate as IAssetOperate<TAsset>;
-            if (operate == null || operate.Asset != asset)
+            if (Operate == null || !ReferenceEquals(Operate.AssetObj, asset))
             {
                 Log.Error($"Cannot release asset '{Key}' because it does not match the provided asset.", LogTag, Log.PBBoxLoggerName);
-                return;
+                return false;
             }
-            ReleaseAsset();
+            Operate.DecrementReferenceCount();
+            return true;
         }
 
         public bool TryUnloadAsset()
@@ -176,8 +236,7 @@ namespace PBBox.Core.AssetManagement
             }
             if (UnloadAsset())
             {
-                Operate?.Dispose();
-                Operate = null;
+                Operate?.Release();
 #if PB_TEST_LOG || UNITY_EDITOR
                 Log.Debug($"Asset unloaded: {Key}", LogTag, Log.PBBoxLoggerName);
 #endif
@@ -194,10 +253,10 @@ namespace PBBox.Core.AssetManagement
             }
             IsDisposed = true;
             OnDispose();
-            Operate?.Dispose();
+            Operate?.Release();
             Operate = null;
-            Key = null;
+            Key = default;
+            OnReferenceCountZero = null;
         }
-
     }
 }

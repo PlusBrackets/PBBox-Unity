@@ -14,7 +14,7 @@ namespace PBBox.Core.AssetManagement
         /// <summary>
         /// 当前资源Key
         /// </summary>
-        string Key { get; }
+        AssetKey Key { get; }
         /// <summary>
         /// 引用计数
         /// </summary>
@@ -31,12 +31,17 @@ namespace PBBox.Core.AssetManagement
         /// 直接获得缓存的资源对象
         /// </summary>
         object CachedAsset { get; }
+        /// <summary>
+        /// 当资源的引用计数减少到零时触发
+        /// </summary>
+        public event Action<IAssetLoader, IAssetOperate> OnReferenceCountZero;
 
         /// <summary>
         /// 资源是否有效
         /// </summary>
         /// <returns></returns>
-        bool IsAssetVaild();
+        bool IsAssetValid();
+
 
         /// <summary>
         /// 获取资源对象，并增加引用计数。
@@ -66,14 +71,13 @@ namespace PBBox.Core.AssetManagement
         IAssetOperate<IList<TAsset>> AcquireAssetListAsync<TAsset>(Action<IList<TAsset>> onLoadFinish, Action<TAsset> onLoadOne) where TAsset : class;
 
         /// <summary>
-        /// 释放资源对象的引用计数
-        /// </summary>
-        /// <typeparam name="TAsset"></typeparam>
-        /// <param name="asset"></param>
-        void ReleaseAsset();
-        void ReleaseAsset<TAsset>(TAsset asset) where TAsset : class;
-        /// <summary>
         /// 释放资源
+        /// </summary>
+        /// <typeparam name="T">T应该是TAsset或者IList&lt;TAsset&gt;</typeparam>
+        bool ReleaseAsset<T>(T asset) where T : class;
+
+        /// <summary>
+        /// 尝试卸载资源
         /// </summary>
         bool TryUnloadAsset();
 

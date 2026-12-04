@@ -16,13 +16,13 @@ namespace PBBox.Core.AssetManagement
         /// </summary>
         /// <param name="loadTypeId"></param>
         /// <param name="loaderFactory"></param>
-        void RegisterLoaderFactory(int loadTypeId, Func<string, IAssetLoader> loaderFactory);
+        void RegisterLoaderFactory(int loadTypeId, Func<AssetKey, IAssetLoader> loaderFactory);
         /// <summary>
         /// 获取指定类型ID的资源加载器工厂方法
         /// </summary>
         /// <param name="loadTypeId"></param>
         /// <returns></returns>
-        Func<string, IAssetLoader> GetLoaderFactory(int loadTypeId);
+        Func<AssetKey, IAssetLoader> GetLoaderFactory(int loadTypeId);
 
     }
 }

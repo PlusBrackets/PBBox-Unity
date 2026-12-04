@@ -17,18 +17,18 @@ namespace PBBox.Core.AssetManagement
         private List<Container> _loaderContainers = new List<Container>();
 
 
-        public Func<string, IAssetLoader> GetLoaderFactory(int loadTypeId)
+        public Func<AssetKey, IAssetLoader> GetLoaderFactory(int loadTypeId)
         {
             var container = GetContainer(loadTypeId);
             return container?.LoaderFactory;
         }
 
-        public void RegisterLoaderFactory(int loadTypeId, Func<string, IAssetLoader> loaderFactory)
+        public void RegisterLoaderFactory(int loadTypeId, Func<AssetKey, IAssetLoader> loaderFactory)
         {
             var container = GetContainer(loadTypeId);
             if (container == null)
             {
-                container = new Container
+                container = new Container(this)
                 {
                     LoaderTypeId = loadTypeId
                 };
@@ -61,22 +61,34 @@ namespace PBBox.Core.AssetManagement
             }
         }
 
-        private IAssetLoader GetLoader(string key, int loadTypeId)
+        private IAssetLoader GetLoader(AssetKey key)
         {
-            var container = GetContainer(loadTypeId);
+            var container = GetContainer(key.LoadTypeId);
             if (container == null)
             {
-                Log.Error($"Loader container for type ID {loadTypeId} not found. Please register a loader factory for this type ID first.", nameof(IAssetManager), Log.PBBoxLoggerName);
+                Log.Error($"Loader container for type ID {key.LoadTypeId} not found. Please register a loader factory for this type ID first.", nameof(IAssetManager), Log.PBBoxLoggerName);
                 return null;
             }
-            return container.GetOrCreateLoader(key);
+            return container.GetOrCreateLoader(key.Path);
+        }
+
+        private void OnLoaderRefCountToZero(IAssetLoader loader, IAssetOperate operate)
+        {
+            TryUnloadAssetWithStrategy(loader);
         }
 
         private class Container:IDisposable
         {
+            private PbAssetManager _manager;
+
             public int LoaderTypeId { get; set; }
             public Dictionary<string, IAssetLoader> Loaders { get; } = new Dictionary<string, IAssetLoader>();
-            public Func<string, IAssetLoader> LoaderFactory { get; set; } = null;
+            public Func<AssetKey, IAssetLoader> LoaderFactory { get; set; } = null;
+
+            public Container(PbAssetManager manager)
+            {
+                _manager = manager;
+            }
 
             public void Dispose()
             {
@@ -88,20 +100,21 @@ namespace PBBox.Core.AssetManagement
                 LoaderFactory = null;
             }
 
-            public IAssetLoader GetOrCreateLoader(string key)
+            public IAssetLoader GetOrCreateLoader(string path)
             {
-                if (!Loaders.TryGetValue(key, out var loader))
+                if (!Loaders.TryGetValue(path, out var loader))
                 {
                     if (LoaderFactory != null)
                     {
-                        loader = LoaderFactory(key);
+                        loader = LoaderFactory(new AssetKey(path, LoaderTypeId));
+                        loader.OnReferenceCountZero += _manager.OnLoaderRefCountToZero;
                         if (loader != null)
                         {
-                            Loaders[key] = loader;
+                            Loaders[path] = loader;
                         }
                         else
                         {
-                            Log.Error($"Loader factory failed to create loader for key '{key}' and type ID {LoaderTypeId}.", nameof(IAssetManager), Log.PBBoxLoggerName);
+                            Log.Error($"Loader factory failed to create loader for key '{path}' and type ID {LoaderTypeId}.", nameof(IAssetManager), Log.PBBoxLoggerName);
                         }
                     }
                     else

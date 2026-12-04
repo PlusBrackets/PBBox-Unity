@@ -5,121 +5,133 @@
 using PBBox.Core.AssetManagement;
 using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 
 namespace PBBox
 {
     public static partial class PBExtensions
     {
-        #region Asset Key
+
+        /// <summary>
+        /// 释放资源，成功则将asset置为null
+        /// </summary>
+        /// <typeparam name="T">T应该是TAsset或者IList&lt;TAsset&gt;</typeparam>
+        public static bool ReleaseAsset<T>(this IAssetManager manager, AssetKey key, ref T asset) where T : class
+        {
+            if (manager.ReleaseAsset(key, asset))
+            {
+                asset = null;
+                return true;
+            }
+            return false;
+        }
+
+        #region string-int to Asset Key
         /// <summary>
         /// 获取Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
-        /// <typeparam name="TAsset"></typeparam>
-        /// <param name="manager"></param>
-        /// <param name="assetKey"></param>
-        /// <returns></returns>
-        public static TAsset AcquireAsset<TAsset>(this IAssetManager manager, AssetKey assetKey) where TAsset : class
-            => manager.AcquireAsset<TAsset>(assetKey.Key, (int)assetKey.LoadType).Asset;
+        public static AssetHandle2<TAsset> AcquireAsset<TAsset>(this IAssetManager manager, string key, int loadType) where TAsset : class
+            => manager.AcquireAsset<TAsset>(new AssetKey(key, loadType));
 
         /// <summary>
         /// 获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
-        /// <typeparam name="TAsset"></typeparam>
-        /// <param name="manager"></param>
-        /// <param name="assetKey"></param>
-        /// <returns></returns>
-        public static IList<TAsset> AcquireAssets<TAsset>(this IAssetManager manager, AssetKey assetKey) where TAsset : class
-            => manager.AcquireAssetList<TAsset>(assetKey.Key, (int)assetKey.LoadType).Asset;
+        public static AssetHandle2<IList<TAsset>> AcquireAssets<TAsset>(this IAssetManager manager, string key, int loadType) where TAsset : class
+            => manager.AcquireAssetList<TAsset>(new AssetKey(key, loadType));
 
         /// <summary>
         /// 异步获取Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
-        /// <typeparam name="TAsset"></typeparam>
-        /// <param name="manager"></param>
-        /// <param name="assetKey"></param>
-        /// <param name="callBack"></param>
-        /// <returns></returns>
-        public static Task<TAsset> AcquireAssetAsync<TAsset>(this IAssetManager manager, AssetKey assetKey, System.Action<TAsset> callBack = null) where TAsset : class
-            => manager.AcquireAssetAsync<TAsset>(assetKey.Key, (int)assetKey.LoadType, callBack).Task;
+        public static AssetHandle2<TAsset> AcquireAssetAsync<TAsset>(this IAssetManager manager, string key, int loadType, Action<TAsset> callBack = null) where TAsset : class
+            => manager.AcquireAssetAsync<TAsset>(new AssetKey(key, loadType), callBack);
 
         /// <summary>
         /// 异步获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
-        /// <typeparam name="TAsset"></typeparam>
-        /// <param name="manager"></param>
-        /// <param name="assetKey"></param>
-        /// <param name="callBack"></param>
-        /// <returns></returns>
-        public static Task<IList<TAsset>> AcquireAssetsAsync<TAsset>(this IAssetManager manager, AssetKey assetKey, System.Action<IList<TAsset>> callBack = null) where TAsset : class
-            => manager.AcquireAssetListAsync<TAsset>(assetKey.Key, (int)assetKey.LoadType, callBack).Task;
+        public static AssetHandle2<IList<TAsset>> AcquireAssetsAsync<TAsset>(this IAssetManager manager, string key, int loadType, Action<IList<TAsset>> callBack = null, Action<TAsset> onLoadOne = null) where TAsset : class
+            => manager.AcquireAssetListAsync<TAsset>(new AssetKey(key, loadType), callBack, onLoadOne);
 
         /// <summary>
-        /// 释放资源对象的引用计数，如果引用计数为0，则根据卸载策略进行资源卸载
+        /// 释放资源
         /// </summary>
-        /// <typeparam name="TAssetOrAssets">Asset类型或者List<TAsset></typeparam>
-        /// <param name="manager"></param>
-        /// <param name="assetKey"></param>
-        /// <param name="asset"></param>
-        public static void ReleaseAsset<TAssetOrAssets>(this IAssetManager manager, AssetKey assetKey, ref TAssetOrAssets asset) where TAssetOrAssets : class
-            => manager.ReleaseAsset<TAssetOrAssets>(assetKey.Key, ref asset, (int)assetKey.LoadType);
-
-        /// <summary>
-        /// 释放资源对象的引用计数，如果引用计数为0，则根据卸载策略进行资源卸载
-        /// </summary>
-        /// <param name="manager"></param>
-        /// <param name="assetKey"></param>
-        public static void ReleaseAsset(this IAssetManager manager, AssetKey assetKey)
-            => manager.ReleaseAsset(assetKey.Key, (int)assetKey.LoadType);
-
-        #endregion
-
-        #region Asset LoadType
-        /// <summary>
-        /// 获取Asset并增加引用次数，如果未加载则先加载再返回
-        /// </summary>
-        public static TAsset AcquireAsset<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType) where TAsset : class
-            => manager.AcquireAsset<TAsset>(key, (int)loadType).Asset;
-
-        /// <summary>
-        /// 获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
-        /// </summary>
-        public static IList<TAsset> AcquireAssetList<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType) where TAsset : class
-            => manager.AcquireAssetList<TAsset>(key, (int)loadType).Asset;
-
-        /// <summary>
-        /// 异步获取Asset并增加引用次数，如果未加载则先加载再返回
-        /// </summary>
-        public static Task<TAsset> AcquireAssetAsync<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType, Action<TAsset> callBack = null) where TAsset : class
-            => manager.AcquireAssetAsync(key, (int)loadType, callBack).Task;
-
-        /// <summary>
-        /// 异步获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
-        /// </summary>
-        public static Task<IList<TAsset>> AcquireAssetListAsync<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
-            => manager.AcquireAssetListAsync(key, (int)loadType, onFinish, onLoadOne).Task;
-
-        /// <summary>
-        /// 释放资源对象的引用计数，如果引用计数为0，则根据卸载策略进行资源卸载
-        /// </summary>
-        public static void ReleaseAsset<TAsset>(this IAssetManager manager, string key, ref TAsset asset, AssetLoadType loadType) where TAsset : class
-            => manager.ReleaseAsset(key, ref asset, (int)loadType);
-
-        /// <summary>
-        /// 释放资源对象的引用计数，如果引用计数为0，则根据卸载策略进行资源卸载
-        /// </summary>
-        public static void ReleaseAsset(this IAssetManager manager, string key, AssetLoadType loadType)
-            => manager.ReleaseAsset(key, (int)loadType);
+        /// <typeparam name="T">T应该是TAsset或者IList&lt;TAsset&gt;</typeparam>
+        public static bool ReleaseAsset<T>(this IAssetManager manager, string key, T asset, int loadType) where T : class
+            => manager.ReleaseAsset<T>(new AssetKey(key, loadType), asset);
 
         /// <summary>
         /// 手动卸载指定key的资源对象
         /// </summary>
-        /// <param name="key"></param>
-        /// <param name="loadType"></param>
-        /// <returns></returns>
-        public static bool TryUnloadUnusedAsset(this IAssetManager manager, string key, AssetLoadType loadType)
-            => manager.TryUnloadUnusedAsset(key, (int)loadType);
+        public static bool TryUnloadUnusedAsset(this IAssetManager manager, string key, int loadType)
+            => manager.TryUnloadUnusedAsset(new AssetKey(key, loadType));
             
+        /// <summary>
+        /// 释放资源，成功则将asset置为null
+        /// </summary>
+        /// <typeparam name="T">T应该是TAsset或者IList&lt;TAsset&gt;</typeparam>
+        public static bool ReleaseAsset<T>(this IAssetManager manager, string key, ref T asset, int loadType) where T : class
+        {
+            if (manager.ReleaseAsset(new AssetKey(key, loadType), asset))
+            {
+                asset = null;
+                return true;
+            }
+            return false;
+        }
+
         #endregion
+
+        #region string-AssetLoadType to Asset Key
+        /// <summary>
+        /// 获取Asset并增加引用次数，如果未加载则先加载再返回
+        /// </summary>
+        public static AssetHandle2<TAsset> AcquireAsset<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default) where TAsset : class
+            => manager.AcquireAsset<TAsset>(new AssetKey(key, loadType));
+
+        /// <summary>
+        /// 获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
+        /// </summary>
+        public static AssetHandle2<IList<TAsset>> AcquireAssetList<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default) where TAsset : class
+            => manager.AcquireAssetList<TAsset>(new AssetKey(key, loadType));
+
+        /// <summary>
+        /// 异步获取Asset并增加引用次数，如果未加载则先加载再返回
+        /// </summary>
+        public static AssetHandle2<TAsset> AcquireAssetAsync<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default, Action<TAsset> callBack = null) where TAsset : class
+            => manager.AcquireAssetAsync<TAsset>(new AssetKey(key, loadType), callBack);
+
+        /// <summary>
+        /// 异步获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
+        /// </summary>
+        public static AssetHandle2<IList<TAsset>> AcquireAssetListAsync<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
+            => manager.AcquireAssetListAsync<TAsset>(new AssetKey(key, loadType), onFinish, onLoadOne);
+
+        /// <summary>
+        /// 释放资源
+        /// </summary>
+        /// <typeparam name="T">T应该是TAsset或者IList&lt;TAsset&gt;</typeparam>
+        public static bool ReleaseAsset<T>(this IAssetManager manager, string key, T asset, AssetLoadType loadType = AssetLoadType.Default) where T : class
+            => manager.ReleaseAsset<T>(new AssetKey(key, loadType), asset);
+
+        /// <summary>
+        /// 手动卸载指定key的资源对象
+        /// </summary>
+        public static bool TryUnloadUnusedAsset(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default)
+            => manager.TryUnloadUnusedAsset(new AssetKey(key, loadType));
+
+        /// <summary>
+        /// 释放资源，成功则将asset置为null
+        /// </summary>
+        /// <typeparam name="T">T应该是TAsset或者IList&lt;TAsset&gt;</typeparam>
+        public static bool ReleaseAsset<T>(this IAssetManager manager, string key, ref T asset, AssetLoadType loadType = AssetLoadType.Default) where T : class
+        {
+            if (manager.ReleaseAsset(new AssetKey(key, loadType), asset))
+            {
+                asset = null;
+                return true;
+            }
+            return false;
+        }
+
+        #endregion
+        
     }
 }

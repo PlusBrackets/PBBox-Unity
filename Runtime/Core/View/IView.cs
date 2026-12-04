@@ -15,7 +15,7 @@ namespace PBBox.Core.Views
         ViewState State => Controller?.State ?? ViewState.Closed;
         string ID => Controller?.ID;
 
-        bool IsVaild();
+        bool IsValid();
 
         void OnOpen();
         void OnClose();

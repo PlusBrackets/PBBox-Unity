@@ -15,16 +15,16 @@ namespace PBBox.Core.Views.Unity
 
     public class PrefabViewFactory : IViewFactory
     {
-        
-        //public string AssetPath { get; }
-        //public AssetLoaderTypes LoaderTypes { get; } = AssetLoaderTypes.Default;
-        private AssetHandle<GameObject> m_AssetHandle;
+        private AssetRef<GameObject> m_AssetHandle;
+
+        public PrefabViewFactory(AssetKey assetKey)
+        {
+            m_AssetHandle = new AssetRef<GameObject>(assetKey);
+        }
 
         public PrefabViewFactory(string assetPath, AssetLoadType loaderTypes = AssetLoadType.Default)
         {
-            //AssetPath = assetPath;
-            //LoaderTypes = loaderTypes;
-            m_AssetHandle = new AssetHandle<GameObject>(assetPath, loaderTypes);
+            m_AssetHandle = new AssetRef<GameObject>(assetPath, loaderTypes);
         }
 
         IView IViewFactory.CreateView(IController controller)
@@ -59,7 +59,7 @@ namespace PBBox.Core.Views.Unity
         {
             //var assetPath = string.IsNullOrEmpty(AssetPath) ? Id : AssetPath;
             //m_AssetHandle = new AssetLoadHandle(assetPath, LoaderTypes);
-            if(m_AssetHandle.Asset != null)
+            if(m_AssetHandle.IsAssetValid)
             {
                 // 如果已经加载过了，就不需要再次加载
                 return true;

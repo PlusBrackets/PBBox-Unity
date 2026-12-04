@@ -9,8 +9,9 @@ using PBBox.Core.Timing;
 
 namespace PBBox.Core.AssetManagement
 {
-    public interface IAssetOperate : IDisposable
+    public interface IAssetOperate
     {
+        AssetKey Key{ get; }
         object AssetObj { get; }
         Task<object> TaskObj { get; }
         bool IsDone { get; }
@@ -18,6 +19,17 @@ namespace PBBox.Core.AssetManagement
         int Version { get; }
         int ReferenceCount { get; }
         double LastReleaseTime { get; }
+        /// <summary>
+        /// 引用计数增加时触发
+        /// </summary>
+        event Action<IAssetOperate> OnReferenceCountIncreased; 
+        /// <summary>
+        /// 引用计数减少时触发
+        /// </summary>
+        event Action<IAssetOperate> OnReferenceCountDecreased;
+        void IncrementReferenceCount();
+        void DecrementReferenceCount();
+        void Release();
     }
 
     public interface IAssetOperate<TAsset> : IAssetOperate where TAsset : class
@@ -26,17 +38,14 @@ namespace PBBox.Core.AssetManagement
         Task<TAsset> Task { get; }
     }
 
-    public interface IAssetRefCountOperate
-    {
-        void DecreaseReference();
-        void IncreaseReference();
-    }
 
-    public partial class AssetOperate<TAsset> : IAssetOperate<TAsset>, IAssetOperate, IAssetRefCountOperate where TAsset : class
+    public partial class AssetOperate<TAsset> : IAssetOperate<TAsset>, IAssetOperate where TAsset : class
     {
         private TaskCompletionSource<TAsset> _taskSource;
         private TaskCompletionSource<object> _taskSourceObject;
+        private readonly AssetKey _key;
 
+        public AssetKey Key => _key;
         public TAsset Asset { get; private set; }
         object IAssetOperate.AssetObj => Asset;
         public bool IsDone { get; private set; } = false;
@@ -45,7 +54,6 @@ namespace PBBox.Core.AssetManagement
 
         public int ReferenceCount { get; private set; } = 0;
         public double LastReleaseTime { get; private set; } = 0.0;
-        public bool IsDisposed { get; private set; } = false;
         public Task<TAsset> Task
         {
             get
@@ -77,61 +85,85 @@ namespace PBBox.Core.AssetManagement
             }
         }
 
-        public virtual void ResetAndStartLoad()
+        public event Action<IAssetOperate> OnReferenceCountIncreased;
+        public event Action<IAssetOperate> OnReferenceCountDecreased;
+
+        /// <summary>
+        /// 加载完成一次性事件，触发后自动清空
+        /// </summary>
+        public event Action<TAsset> OnLoadCompleteOnce;
+
+        public AssetOperate(AssetKey key)
         {
-            if (IsDisposed)
-            {
-                throw new ObjectDisposedException(nameof(AssetOperate<TAsset>));
-            }
-            Version++;
+            _key = key;
+        }
+
+        public virtual void SetLoadStart()
+        {
             IsLoading = true;
             IsDone = false;
             Asset = null;
-            _taskSource = null;
-            _taskSourceObject = null;
-            ReferenceCount = 0;
+            if (_taskSource != null && _taskSource.Task.IsCompleted)
+            {
+                _taskSource = null;
+            }
+            if (_taskSourceObject != null && _taskSourceObject.Task.IsCompleted)
+            {
+                _taskSourceObject = null;
+            }
         }
 
         public virtual void SetLoadComplete(TAsset asset)
         {
-            if (IsDisposed)
-            {
-                throw new ObjectDisposedException(nameof(AssetOperate<TAsset>));
-            }
             Asset = asset;
             IsLoading = false;
             IsDone = true;
             _taskSource?.TrySetResult(asset);
             _taskSourceObject?.TrySetResult(asset);
+            OnLoadCompleteOnce?.Invoke(asset);
+            OnLoadCompleteOnce = null;
         }
 
-        public void IncreaseReference()
+        public void SetLoadCompleteSafe(TAsset asset)
+        {
+            if (!IsDone && IsLoading)
+            {
+                SetLoadComplete(asset);
+            }
+        }
+
+        public void IncrementReferenceCount()
         {
             ReferenceCount++;
+            OnReferenceCountIncreased?.Invoke(this);
         }
 
-        public void DecreaseReference()
+        public void DecrementReferenceCount()
         {
             ReferenceCount--;
             if (ReferenceCount <= 0)
             {
+                if (ReferenceCount < 0)
+                {
+                    Log.Error($"Reference count for asset '{Key}' went below zero.", nameof(AssetOperate<TAsset>), Log.PBBoxLoggerName);
+                }
                 LastReleaseTime = Clocks.StopwatchCached.Now;
             }
+            OnReferenceCountDecreased?.Invoke(this);
         }
 
-        public void Dispose()
+        public void Release()
         {
-            if (IsDisposed)
-            {
-                return;
-            }
-            IsDisposed = true;
             Version++;
             IsLoading = false;
             IsDone = false;
             Asset = null;
             _taskSource?.TrySetCanceled();
             _taskSourceObject?.TrySetCanceled();
+            _taskSource = null;
+            _taskSourceObject = null;
+            OnLoadCompleteOnce?.Invoke(null);
+            OnLoadCompleteOnce = null;
             ReferenceCount = 0;
         }
     }
