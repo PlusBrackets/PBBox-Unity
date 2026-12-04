@@ -43,16 +43,13 @@ namespace PBBox.Core.AssetManagement
         {
             _updateSubscription.Dispose();
             // Unload all
-            _pendingUnloadList.Clear();
-            _removePendingUnloadList.Clear();
-            _pendingUnloadList = null;
-            _removePendingUnloadList = null;
             foreach (var container in _loaderContainers)
             {
                 container.Dispose();
             }
-            _loaderContainers.Clear();
             _loaderContainers = null;
+            _pendingUnloadList = null;
+            _removePendingUnloadList = null;
         }
 
         partial void RegisterDefaultUnloadStrategy();
