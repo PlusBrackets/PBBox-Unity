@@ -20,13 +20,9 @@ namespace PBBox.Core.AssetManagement
         int ReferenceCount { get; }
         double LastReleaseTime { get; }
         /// <summary>
-        /// 引用计数增加时触发
+        /// 引用计数减少到0时触发
         /// </summary>
-        event Action<IAssetOperate> OnReferenceCountIncreased; 
-        /// <summary>
-        /// 引用计数减少时触发
-        /// </summary>
-        event Action<IAssetOperate> OnReferenceCountDecreased;
+        event Action<IAssetOperate> OnReferenceCountToZero;
         void IncrementReferenceCount();
         void DecrementReferenceCount();
         void Release();
@@ -85,13 +81,15 @@ namespace PBBox.Core.AssetManagement
             }
         }
 
-        public event Action<IAssetOperate> OnReferenceCountIncreased;
-        public event Action<IAssetOperate> OnReferenceCountDecreased;
+        public event Action<IAssetOperate> OnReferenceCountToZero;
 
         /// <summary>
         /// 加载完成一次性事件，触发后自动清空
         /// </summary>
         public event Action<TAsset> OnLoadCompleteOnce;
+
+        // 加载时新增的引用次数
+        private int _refCountIncrementInLoading = 0;
 
         public AssetOperate(AssetKey key)
         {
@@ -118,6 +116,11 @@ namespace PBBox.Core.AssetManagement
             Asset = asset;
             IsLoading = false;
             IsDone = true;
+            if(asset == null)
+            {
+                ReferenceCount -= _refCountIncrementInLoading;
+                _refCountIncrementInLoading = 0;
+            }
             _taskSource?.TrySetResult(asset);
             _taskSourceObject?.TrySetResult(asset);
             OnLoadCompleteOnce?.Invoke(asset);
@@ -135,21 +138,30 @@ namespace PBBox.Core.AssetManagement
         public void IncrementReferenceCount()
         {
             ReferenceCount++;
-            OnReferenceCountIncreased?.Invoke(this);
+            if (IsLoading)
+            {
+                _refCountIncrementInLoading++;
+            }
         }
 
         public void DecrementReferenceCount()
         {
             ReferenceCount--;
+            CheckRefCountZero();
+        }
+
+        private void CheckRefCountZero()
+        {
             if (ReferenceCount <= 0)
             {
                 if (ReferenceCount < 0)
                 {
                     Log.Error($"Reference count for asset '{Key}' went below zero.", nameof(AssetOperate<TAsset>), Log.PBBoxLoggerName);
+                    return;
                 }
                 LastReleaseTime = Clocks.StopwatchCached.Now;
+                OnReferenceCountToZero?.Invoke(this);
             }
-            OnReferenceCountDecreased?.Invoke(this);
         }
 
         public void Release()

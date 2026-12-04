@@ -34,7 +34,7 @@ namespace PBBox.Core.AssetManagement
         /// <summary>
         /// 当资源的引用计数减少到零时触发
         /// </summary>
-        public event Action<IAssetLoader, IAssetOperate> OnReferenceCountZero;
+        public event Action<IAssetLoader, IAssetOperate> OnReferenceCountToZero;
 
         /// <summary>
         /// 资源是否有效

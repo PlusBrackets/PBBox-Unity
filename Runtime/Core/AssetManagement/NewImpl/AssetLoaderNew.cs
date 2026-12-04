@@ -12,20 +12,17 @@ namespace PBBox.Core.AssetManagement
 {
     public abstract partial class AssetLoaderNew : IAssetLoader, IDisposable
     {
-        public AssetKey Key { get; protected set; } = default;
-
-        public object CachedAsset => Operate?.AssetObj;
-        public bool IsDisposed { get; private set; } = false;
-        protected abstract string LogTag { get; }
 
         internal IAssetOperate Operate { get; private set; }
-
-
+        public AssetKey Key { get; protected set; } = default;
+        public object CachedAsset => Operate?.AssetObj;
         public int ReferenceCount => Operate?.ReferenceCount ?? 0;
         public double LastReleaseTime => Operate?.LastReleaseTime ?? 0.0;
         public bool IsLoading => Operate?.IsLoading ?? false;
+        public bool IsDisposed { get; private set; } = false;
+        protected abstract string LogTag { get; }
 
-        public event Action<IAssetLoader, IAssetOperate> OnReferenceCountZero;
+        public event Action<IAssetLoader, IAssetOperate> OnReferenceCountToZero;
 
         public AssetLoaderNew(AssetKey key)
         {
@@ -53,7 +50,7 @@ namespace PBBox.Core.AssetManagement
             if (Operate == null)
             {
                 Operate = op = CreateOperate<T>();
-                Operate.OnReferenceCountDecreased += OnOperateRefCountDecreased;
+                Operate.OnReferenceCountToZero += OnOperateRefCountDecreased;
             }
             else if (op == null)
             {
@@ -71,9 +68,10 @@ namespace PBBox.Core.AssetManagement
         {
             if (operate.ReferenceCount <= 0)
             {
-                OnReferenceCountZero?.Invoke(this, operate);
+                OnReferenceCountToZero?.Invoke(this, operate);
             }
         }
+
 
         public IAssetOperate<TAsset> AcquireAsset<TAsset>() where TAsset : class
         {
@@ -137,6 +135,8 @@ namespace PBBox.Core.AssetManagement
             return op;
         }
 
+        private int _refCountModInLoading = 0;
+        
         public IAssetOperate<TAsset> AcquireAssetAsync<TAsset>(Action<TAsset> onFinish = null) where TAsset : class
         {
             //return AcquireAssetAsyncInternal<TAsset, TAsset>(onFinish, null);
@@ -156,18 +156,11 @@ namespace PBBox.Core.AssetManagement
                 op.SetLoadStart();
                 try
                 {
-                    LoadAssetAsync<TAsset>(asset =>
-                    {
-                        op.SetLoadCompleteSafe(asset);
-                    });
+                    LoadAssetAsync<TAsset>(op.SetLoadCompleteSafe);
                 }
                 catch
                 {
-                    if (op.IsLoading)
-                    {
-                        op.SetLoadCompleteSafe(null);
-                        op.DecrementReferenceCount();
-                    }
+                    op.SetLoadCompleteSafe(null);
                     throw;
                 }
             }
@@ -183,36 +176,30 @@ namespace PBBox.Core.AssetManagement
                 onFinish?.Invoke(op.Asset);
                 return op;
             }
-            if (onFinish != null)
+            op.OnLoadCompleteOnce += onFinish;
+            if (!op.IsLoading)
             {
-                op.OnLoadCompleteOnce += onFinish;
-            }
-            if (op.IsLoading)
-            {
-                return op;
-            }
-            op.SetLoadStart();
-            try
-            {
-                LoadAssetListAsync<TAsset>(asset =>
+                op.SetLoadStart();
+                try
                 {
-                    op.SetLoadCompleteSafe(asset);
-                }, onLoadOne);
-            }
-            catch
-            {
-                if (op.IsLoading)
-                {
-                    op.DecrementReferenceCount();
-                    op.SetLoadCompleteSafe(null);
+                    LoadAssetListAsync<TAsset>(op.SetLoadCompleteSafe, onLoadOne);
                 }
-                throw;
+                catch
+                {
+                    op.SetLoadCompleteSafe(null);
+                    throw;
+                }
             }
             return op;
         }
 
         public bool ReleaseAsset<TAsset>(TAsset asset) where TAsset : class
         {
+            if (asset == null)
+            {
+                Log.Error($"Cannot release asset '{Key}' because the provided asset is null.", LogTag, Log.PBBoxLoggerName);
+                return false;
+            }
             if (Operate == null || !ReferenceEquals(Operate.AssetObj, asset))
             {
                 Log.Error($"Cannot release asset '{Key}' because it does not match the provided asset.", LogTag, Log.PBBoxLoggerName);
@@ -256,7 +243,7 @@ namespace PBBox.Core.AssetManagement
             Operate?.Release();
             Operate = null;
             Key = default;
-            OnReferenceCountZero = null;
+            OnReferenceCountToZero = null;
         }
     }
 }

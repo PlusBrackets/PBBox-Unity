@@ -27,9 +27,23 @@ namespace PBBox.Core.AssetManagement.Unity
             return new AssetOperate<T>(Key);
         }
 
+        private bool IsHandleNotValidAndFailedReset()
+        {
+            if (!m_Handler.IsValid())
+            {
+                return true;
+            }
+            if (m_Handler.Status == AsyncOperationStatus.Failed)
+            {
+                m_Handler.Release();
+                return true;
+            }
+            return false;
+        }
+
         protected override TAsset LoadAsset<TAsset>()
         {
-            if (!m_Handler.IsValid() || m_Handler.Status == AsyncOperationStatus.Failed)
+            if (IsHandleNotValidAndFailedReset())
             {
                 m_Handler = Addressables.LoadAssetAsync<TAsset>(Key.Path);
             }
@@ -43,7 +57,7 @@ namespace PBBox.Core.AssetManagement.Unity
 
         protected override IList<TAsset> LoadAssetList<TAsset>()
         {
-            if (!m_Handler.IsValid() || m_Handler.Status == AsyncOperationStatus.Failed)
+            if (IsHandleNotValidAndFailedReset())
             {
                 m_Handler = Addressables.LoadAssetsAsync<TAsset>(Key.Path, null);
             }
@@ -56,7 +70,7 @@ namespace PBBox.Core.AssetManagement.Unity
 
         protected override void LoadAssetAsync<TAsset>(Action<TAsset> onFinish)
         {
-            if (!m_Handler.IsValid() || m_Handler.Status == AsyncOperationStatus.Failed)
+            if (IsHandleNotValidAndFailedReset())
             {
                 m_Handler = Addressables.LoadAssetAsync<TAsset>(Key.Path);
             }
@@ -73,7 +87,7 @@ namespace PBBox.Core.AssetManagement.Unity
 
         protected override void LoadAssetListAsync<TAsset>(Action<IList<TAsset>> onFinish, Action<TAsset> onLoadOne)
         {
-            if (!m_Handler.IsValid() || m_Handler.Status == AsyncOperationStatus.Failed)
+            if (IsHandleNotValidAndFailedReset())
             {
                 m_Handler = Addressables.LoadAssetsAsync<TAsset>(Key.Path, onLoadOne);
             }
