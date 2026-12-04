@@ -49,6 +49,7 @@ namespace PBBox.Core.AssetManagement
         public bool IsDone { get; private set; } = false;
         public bool IsLoading { get; private set; } = false;
         public int Version { get; private set; } = 0;
+        public int LoadingVersion { get; private set; } = 0;
 
         public int ReferenceCount { get; private set; } = 0;
         public double LastReleaseTime { get; private set; } = 0.0;
@@ -91,13 +92,15 @@ namespace PBBox.Core.AssetManagement
         public event Action<TAsset> OnLoadCompleteOnce;
         public event Action<object> OnLoadCompleteOnceObject;
 
+
         public AssetOperate(AssetKey key)
         {
             _key = key;
         }
 
-        public virtual void SetLoadStart()
+        public virtual int SetLoadStart()
         {
+            LoadingVersion++;
             IsLoading = true;
             IsDone = false;
             Asset = null;
@@ -109,6 +112,7 @@ namespace PBBox.Core.AssetManagement
             {
                 _taskSourceObject = null;
             }
+            return LoadingVersion;
         }
 
         public virtual void SetLoadComplete(TAsset asset)
@@ -121,9 +125,9 @@ namespace PBBox.Core.AssetManagement
             TryInvokeLoadCompleteOnce(asset);
         }
 
-        public void SetLoadCompleteSafe(TAsset asset, int version)
+        public void SetLoadCompleteSafe(TAsset asset, int loadingVersion)
         {
-            if (!IsDone && IsLoading && version == Version)
+            if (!IsDone && IsLoading && loadingVersion == LoadingVersion)
             {
                 SetLoadComplete(asset);
             }
@@ -131,10 +135,19 @@ namespace PBBox.Core.AssetManagement
 
         private void TryInvokeLoadCompleteOnce(TAsset asset)
         {
-            OnLoadCompleteOnce?.Invoke(asset);
+            var onLoadCompleteOnce = OnLoadCompleteOnce;
+            var onLoadCompleteOnceObject = OnLoadCompleteOnceObject;
             OnLoadCompleteOnce = null;
-            OnLoadCompleteOnceObject?.Invoke(asset);
             OnLoadCompleteOnceObject = null;
+            try
+            {
+                onLoadCompleteOnce?.Invoke(asset);
+                onLoadCompleteOnceObject?.Invoke(asset);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Error invoking load complete once: {ex}", nameof(AssetOperate<TAsset>), Log.PBBoxLoggerName);
+            }
         }
 
         public void IncrementReferenceCount()
@@ -164,7 +177,8 @@ namespace PBBox.Core.AssetManagement
 
         public void Release()
         {
-            SetLoadCompleteSafe(null, Version);
+            SetLoadCompleteSafe(null, LoadingVersion);
+            LoadingVersion++;
             Version++;
             IsLoading = false;
             IsDone = false;

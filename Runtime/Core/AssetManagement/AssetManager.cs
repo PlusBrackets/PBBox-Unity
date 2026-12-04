@@ -71,14 +71,13 @@ namespace PBBox.Core.AssetManagement
                 catch (Exception ex)
                 {
                     Log.Error($"Failed to acquire asset for key '{key}': {ex.Message}", nameof(IAssetManager), Log.PBBoxLoggerName);
-                    return default;
                 }
             }
             else
             {
                 Log.Error($"AssetLoader '{key}' not found.", nameof(IAssetManager), Log.PBBoxLoggerName);
-                return default;
             }
+            return default;
         }
 
         public AssetHandle2<IList<TAsset>> AcquireAssetList<TAsset>(AssetKey key) where TAsset : class
@@ -94,14 +93,13 @@ namespace PBBox.Core.AssetManagement
                 catch (Exception ex)
                 {
                     Log.Error($"Failed to acquire asset list for key '{key}': {ex.Message}", nameof(IAssetManager), Log.PBBoxLoggerName);
-                    return default;
                 }
             }
             else
             {
                 Log.Error($"AssetLoader '{key}' not found.", nameof(IAssetManager), Log.PBBoxLoggerName);
-                return default;
             }
+            return default;
         }
 
         public AssetHandle2<TAsset> AcquireAssetAsync<TAsset>(AssetKey key, Action<TAsset> onFinish = null) where TAsset : class
@@ -115,7 +113,14 @@ namespace PBBox.Core.AssetManagement
                     var handle = new AssetHandle2<TAsset>(operate);
                     if (operate.IsDone)
                     {
-                        onFinish?.Invoke(operate.Asset);
+                        try
+                        {
+                            onFinish?.Invoke(operate.Asset);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Error($"Error invoking onFinish for key '{key}': {ex.Message}", nameof(IAssetManager), Log.PBBoxLoggerName);
+                        }
                     }
                     else if (onFinish != null)
                     {
@@ -127,14 +132,15 @@ namespace PBBox.Core.AssetManagement
                 catch (Exception ex)
                 {
                     Log.Error($"Failed to acquire asset asynchronously for key '{key}': {ex.Message}", nameof(IAssetManager), Log.PBBoxLoggerName);
-                    return default;
                 }
             }
             else
             {
                 Log.Error($"AssetLoader '{key}' not found.", nameof(IAssetManager), Log.PBBoxLoggerName);
-                return default;
+
             }
+            onFinish?.Invoke(null);
+            return default;
         }
 
         public AssetHandle2<IList<TAsset>> AcquireAssetListAsync<TAsset>(AssetKey key, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
@@ -148,7 +154,14 @@ namespace PBBox.Core.AssetManagement
                     var handle = new AssetHandle2<IList<TAsset>>(operate);
                     if (operate.IsDone)
                     {
-                        onFinish?.Invoke(operate.Asset);
+                        try
+                        {
+                            onFinish?.Invoke(operate.Asset);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Error($"Error invoking onFinish for key '{key}': {ex.Message}", nameof(IAssetManager), Log.PBBoxLoggerName);
+                        }
                     }
                     else if (onFinish != null)
                     {
@@ -159,14 +172,14 @@ namespace PBBox.Core.AssetManagement
                 catch (Exception ex)
                 {
                     Log.Error($"Failed to acquire asset list asynchronously for key '{key}': {ex.Message}", nameof(IAssetManager), Log.PBBoxLoggerName);
-                    return default;
                 }
             }
             else
             {
                 Log.Error($"AssetLoader '{key}' not found.", nameof(IAssetManager), Log.PBBoxLoggerName);
-                return default;
             }
+            onFinish?.Invoke(null);
+            return default;
         }
 
         public bool ReleaseAsset<T>(AssetKey key, T asset) where T : class
@@ -178,11 +191,11 @@ namespace PBBox.Core.AssetManagement
                 return false;
             }
             var operate = loader.GetAssetOperate<T>();
-            if (operate != null && asset != null && operate.Asset == asset)
+            if (operate == null || asset == null || operate.Asset != asset)
             {
-                operate.DecrementReferenceCount();
+                return false;
             }
-            asset = null;
+            operate.DecrementReferenceCount();
             return true;
         }
 

@@ -58,6 +58,10 @@ namespace PBBox.Core.AssetManagement
                     _handle.Dispose();
                     _handle = handle;
                 }
+                if(_isDisposed)
+                {
+                    _handle.Dispose();
+                }
             }
             return _handle.IsValid ? _handle.Asset : null;
         }
@@ -70,13 +74,24 @@ namespace PBBox.Core.AssetManagement
             }
             if (!_handle.IsAssetValid)
             {
-                var handle = IAssetManager.Instance.AcquireAssetAsync<T>(_key, onFinish);
+                var handle = IAssetManager.Instance.AcquireAssetAsync<T>(_key);
                 _handle.Dispose();
                 _handle = handle;
+                if (_isDisposed)
+                {
+                    _handle.Dispose();
+                }
             }
-            else
+            if (onFinish != null)
             {
-                onFinish?.Invoke(_handle.Asset);
+                if (_handle.IsValid && _handle.IsLoading)
+                {
+                    _handle.OnLoadCompleteOnce += onFinish;
+                }
+                else
+                {
+                    onFinish.Invoke(_handle.IsValid ? _handle.Asset : null);
+                }
             }
             return _handle.IsValid ? _handle.Task : Task.FromResult<T>(null);
         }

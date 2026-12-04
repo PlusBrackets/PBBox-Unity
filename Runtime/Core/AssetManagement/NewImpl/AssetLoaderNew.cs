@@ -90,11 +90,11 @@ namespace PBBox.Core.AssetManagement
             {
                 // 是否在异步加载中途进行加载
                 bool isloadInAsyncLoading = op.IsLoading;
-                int version = op.Version;
                 if (!op.IsLoading)
                 {
                     op.SetLoadStart();
                 }
+                int loadingVer = op.LoadingVersion;
                 // 即使有异步正在加载，也调用同步处理，若不支持应由LoadAsset抛出异常
                 TAsset asset = null;
                 try
@@ -106,11 +106,11 @@ namespace PBBox.Core.AssetManagement
                     if (!isloadInAsyncLoading)
                     {
                         // 避免占用异步加载的设置
-                        op.SetLoadCompleteSafe(asset, version);
+                        op.SetLoadCompleteSafe(asset, loadingVer);
                     }
                     throw;
                 }
-                op.SetLoadCompleteSafe(asset, version);
+                op.SetLoadCompleteSafe(asset, loadingVer);
             }
             return op;
         }
@@ -121,11 +121,11 @@ namespace PBBox.Core.AssetManagement
             if (!op.IsDone || !IsAssetValid())
             {
                 bool isloadInAsyncLoading = op.IsLoading;
-                int version = op.Version;
                 if (!op.IsLoading)
                 {
                     op.SetLoadStart();
                 }
+                int loadingVer = op.LoadingVersion;
                 // 即使有异步正在加载，也调用同步处理，若不支持应由LoadAssetList抛出异常
                 IList<TAsset> assetList = null;
                 try
@@ -136,15 +136,15 @@ namespace PBBox.Core.AssetManagement
                 {
                     if (!isloadInAsyncLoading)
                     {
-                        op.SetLoadCompleteSafe(null, version);
+                        op.SetLoadCompleteSafe(null, loadingVer);
                     }
                     throw;
                 }
-                op.SetLoadCompleteSafe(assetList, version);
+                op.SetLoadCompleteSafe(assetList, loadingVer);
             }
             return op;
         }
-        
+
         public IAssetOperate<TAsset> LoadOrGetAssetAsync<TAsset>() where TAsset : class
         {
             var op = GetOrCreateAssetOperateForAcquire<TAsset>();
@@ -154,21 +154,21 @@ namespace PBBox.Core.AssetManagement
             }
             if (!op.IsLoading)
             {
-                op.SetLoadStart();
-                int version = op.Version;
+                int loadingVer = op.SetLoadStart();
                 try
                 {
-                    LoadAssetAsync<TAsset>(asset => op.SetLoadCompleteSafe(asset, version));
+                    LoadAssetAsync<TAsset>(asset => op.SetLoadCompleteSafe(asset, loadingVer));
                 }
                 catch
                 {
-                    op.SetLoadCompleteSafe(null, version);
+                    op.SetLoadCompleteSafe(null, loadingVer);
                     throw;
                 }
             }
             return op;
         }
 
+        //TODO 处理LoadOne在命中缓存和已存在加载时的回调问题
         public IAssetOperate<IList<TAsset>> LoadOrGetAssetListAsync<TAsset>(Action<TAsset> onLoadOne = null) where TAsset : class
         {
             var op = GetOrCreateAssetOperateForAcquire<IList<TAsset>>();
@@ -178,15 +178,14 @@ namespace PBBox.Core.AssetManagement
             }
             if (!op.IsLoading)
             {
-                op.SetLoadStart();
-                int version = op.Version;
+                int loadingVer = op.SetLoadStart();
                 try
                 {
-                    LoadAssetListAsync<TAsset>(asset => op.SetLoadCompleteSafe(asset, version), onLoadOne);
+                    LoadAssetListAsync<TAsset>(asset => op.SetLoadCompleteSafe(asset, loadingVer), onLoadOne);
                 }
                 catch
                 {
-                    op.SetLoadCompleteSafe(null, version);
+                    op.SetLoadCompleteSafe(null, loadingVer);
                     throw;
                 }
             }
