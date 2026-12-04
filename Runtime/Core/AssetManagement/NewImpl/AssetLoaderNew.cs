@@ -10,6 +10,7 @@ using PBBox.Core.Timing;
 
 namespace PBBox.Core.AssetManagement
 {
+        
     public abstract partial class AssetLoaderNew : IAssetLoader, IDisposable
     {
 
@@ -57,11 +58,20 @@ namespace PBBox.Core.AssetManagement
                 op = Operate as AssetOperate<T>;
                 if (op == null)
                 {
-                    throw new InvalidCastException(Log.DecoException(
-                        $"Failed to cast cached asset '{Key}' to type '{typeof(T)}'.", LogTag, Log.PBBoxLoggerName));
+                    throw new InvalidCastException($"Failed to cast cached asset '{Key}' to type '{typeof(T)}'.");
                 }
             }
             return op;
+        }
+
+        public IAssetOperate<TAsset> GetAssetOperate<TAsset>() where TAsset : class
+        {
+            return Operate as AssetOperate<TAsset>;
+        }
+
+        public IAssetOperate GetAssetOperate()
+        {
+            return Operate;
         }
 
         private void OnOperateRefCountDecreased(IAssetOperate operate)
@@ -73,13 +83,14 @@ namespace PBBox.Core.AssetManagement
         }
 
 
-        public IAssetOperate<TAsset> AcquireAsset<TAsset>() where TAsset : class
+        public IAssetOperate<TAsset> LoadOrGetAsset<TAsset>() where TAsset : class
         {
-            //return AcquireAssetInternal<TAsset, TAsset>();
             var op = GetOrCreateAssetOperateForAcquire<TAsset>();
             if (!op.IsDone || !IsAssetValid())
             {
+                // 是否在异步加载中途进行加载
                 bool isloadInAsyncLoading = op.IsLoading;
+                int version = op.Version;
                 if (!op.IsLoading)
                 {
                     op.SetLoadStart();
@@ -95,22 +106,22 @@ namespace PBBox.Core.AssetManagement
                     if (!isloadInAsyncLoading)
                     {
                         // 避免占用异步加载的设置
-                        op.SetLoadCompleteSafe(asset);
+                        op.SetLoadCompleteSafe(asset, version);
                     }
                     throw;
                 }
-                op.SetLoadComplete(asset);
+                op.SetLoadCompleteSafe(asset, version);
             }
-            op.IncrementReferenceCount();
             return op;
         }
 
-        public IAssetOperate<IList<TAsset>> AcquireAssetList<TAsset>() where TAsset : class
+        public IAssetOperate<IList<TAsset>> LoadOrGetAssetList<TAsset>() where TAsset : class
         {
             var op = GetOrCreateAssetOperateForAcquire<IList<TAsset>>();
             if (!op.IsDone || !IsAssetValid())
             {
                 bool isloadInAsyncLoading = op.IsLoading;
+                int version = op.Version;
                 if (!op.IsLoading)
                 {
                     op.SetLoadStart();
@@ -125,88 +136,61 @@ namespace PBBox.Core.AssetManagement
                 {
                     if (!isloadInAsyncLoading)
                     {
-                        op.SetLoadCompleteSafe(null);
+                        op.SetLoadCompleteSafe(null, version);
                     }
                     throw;
                 }
-                op.SetLoadComplete(assetList);
+                op.SetLoadCompleteSafe(assetList, version);
             }
-            op.IncrementReferenceCount();
             return op;
         }
-
-        private int _refCountModInLoading = 0;
         
-        public IAssetOperate<TAsset> AcquireAssetAsync<TAsset>(Action<TAsset> onFinish = null) where TAsset : class
+        public IAssetOperate<TAsset> LoadOrGetAssetAsync<TAsset>() where TAsset : class
         {
-            //return AcquireAssetAsyncInternal<TAsset, TAsset>(onFinish, null);
             var op = GetOrCreateAssetOperateForAcquire<TAsset>();
-            op.IncrementReferenceCount();
             if (op.IsDone && IsAssetValid())
             {
-                onFinish?.Invoke(op.Asset);
                 return op;
-            }
-            if (onFinish != null)
-            {
-                op.OnLoadCompleteOnce += onFinish;
             }
             if (!op.IsLoading)
             {
                 op.SetLoadStart();
+                int version = op.Version;
                 try
                 {
-                    LoadAssetAsync<TAsset>(op.SetLoadCompleteSafe);
+                    LoadAssetAsync<TAsset>(asset => op.SetLoadCompleteSafe(asset, version));
                 }
                 catch
                 {
-                    op.SetLoadCompleteSafe(null);
+                    op.SetLoadCompleteSafe(null, version);
                     throw;
                 }
             }
             return op;
         }
 
-        public IAssetOperate<IList<TAsset>> AcquireAssetListAsync<TAsset>(Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
+        public IAssetOperate<IList<TAsset>> LoadOrGetAssetListAsync<TAsset>(Action<TAsset> onLoadOne = null) where TAsset : class
         {
             var op = GetOrCreateAssetOperateForAcquire<IList<TAsset>>();
-            op.IncrementReferenceCount();
             if (op.IsDone && IsAssetValid())
             {
-                onFinish?.Invoke(op.Asset);
                 return op;
             }
-            op.OnLoadCompleteOnce += onFinish;
             if (!op.IsLoading)
             {
                 op.SetLoadStart();
+                int version = op.Version;
                 try
                 {
-                    LoadAssetListAsync<TAsset>(op.SetLoadCompleteSafe, onLoadOne);
+                    LoadAssetListAsync<TAsset>(asset => op.SetLoadCompleteSafe(asset, version), onLoadOne);
                 }
                 catch
                 {
-                    op.SetLoadCompleteSafe(null);
+                    op.SetLoadCompleteSafe(null, version);
                     throw;
                 }
             }
             return op;
-        }
-
-        public bool ReleaseAsset<TAsset>(TAsset asset) where TAsset : class
-        {
-            if (asset == null)
-            {
-                Log.Error($"Cannot release asset '{Key}' because the provided asset is null.", LogTag, Log.PBBoxLoggerName);
-                return false;
-            }
-            if (Operate == null || !ReferenceEquals(Operate.AssetObj, asset))
-            {
-                Log.Error($"Cannot release asset '{Key}' because it does not match the provided asset.", LogTag, Log.PBBoxLoggerName);
-                return false;
-            }
-            Operate.DecrementReferenceCount();
-            return true;
         }
 
         public bool TryUnloadAsset()

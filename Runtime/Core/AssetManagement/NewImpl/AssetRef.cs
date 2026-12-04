@@ -53,8 +53,11 @@ namespace PBBox.Core.AssetManagement
             if (!_handle.IsAssetValid || _handle.IsLoading)
             {
                 var handle = IAssetManager.Instance.AcquireAsset<T>(_key);
-                _handle.Dispose();
-                _handle = handle;
+                if (handle.IsValid)
+                {
+                    _handle.Dispose();
+                    _handle = handle;
+                }
             }
             return _handle.IsValid ? _handle.Asset : null;
         }

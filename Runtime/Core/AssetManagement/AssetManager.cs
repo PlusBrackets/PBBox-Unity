@@ -65,7 +65,7 @@ namespace PBBox.Core.AssetManagement
             {
                 try
                 {
-                    var operate = loader.AcquireAsset<TAsset>();
+                    var operate = loader.LoadOrGetAsset<TAsset>();
                     return new AssetHandle2<TAsset>(operate);
                 }
                 catch (Exception ex)
@@ -88,7 +88,7 @@ namespace PBBox.Core.AssetManagement
             {
                 try
                 {
-                    var operate = loader.AcquireAssetList<TAsset>();
+                    var operate = loader.LoadOrGetAssetList<TAsset>();
                     return new AssetHandle2<IList<TAsset>>(operate);
                 }
                 catch (Exception ex)
@@ -104,15 +104,25 @@ namespace PBBox.Core.AssetManagement
             }
         }
 
-        public AssetHandle2<TAsset> AcquireAssetAsync<TAsset>(AssetKey key, Action<TAsset> callBack = null) where TAsset : class
+        public AssetHandle2<TAsset> AcquireAssetAsync<TAsset>(AssetKey key, Action<TAsset> onFinish = null) where TAsset : class
         {
             var loader = GetLoader(key);
             if (loader != null)
             {
                 try
                 {
-                    var operate = loader.AcquireAssetAsync<TAsset>(callBack);
-                    return new AssetHandle2<TAsset>(operate);
+                    var operate = loader.LoadOrGetAssetAsync<TAsset>();
+                    var handle = new AssetHandle2<TAsset>(operate);
+                    if (operate.IsDone)
+                    {
+                        onFinish?.Invoke(operate.Asset);
+                    }
+                    else if (onFinish != null)
+                    {
+                        operate.OnLoadCompleteOnce += onFinish;
+                    }
+                    return handle;
+
                 }
                 catch (Exception ex)
                 {
@@ -134,8 +144,17 @@ namespace PBBox.Core.AssetManagement
             {
                 try
                 {
-                    var operate = loader.AcquireAssetListAsync<TAsset>(onFinish, onLoadOne);
-                    return new AssetHandle2<IList<TAsset>>(operate);
+                    var operate = loader.LoadOrGetAssetListAsync<TAsset>(onLoadOne);
+                    var handle = new AssetHandle2<IList<TAsset>>(operate);
+                    if (operate.IsDone)
+                    {
+                        onFinish?.Invoke(operate.Asset);
+                    }
+                    else if (onFinish != null)
+                    {
+                        operate.OnLoadCompleteOnce += onFinish;
+                    }
+                    return handle;
                 }
                 catch (Exception ex)
                 {
@@ -158,13 +177,12 @@ namespace PBBox.Core.AssetManagement
                 Log.Error($"AssetLoader '{key}' not found.", nameof(IAssetManager), Log.PBBoxLoggerName);
                 return false;
             }
-            if (!loader.ReleaseAsset(asset))
+            var operate = loader.GetAssetOperate<T>();
+            if (operate != null && asset != null && operate.Asset == asset)
             {
-                return false;
+                operate.DecrementReferenceCount();
             }
             asset = null;
-            //尝试根据释放策略卸载资源
-            TryUnloadAssetWithStrategy(loader);
             return true;
         }
 
@@ -179,17 +197,17 @@ namespace PBBox.Core.AssetManagement
             {
                 return false;
             }
-            var loader = GetLoader(key);
-            if (loader != null)
-            {
-                TryUnloadAssetWithStrategy(loader);
-            }
             return true;
         }
 
+        private void OnLoaderRefCountToZero(IAssetLoader loader, IAssetOperate operate)
+        {
+            TryUnloadAssetWithStrategy(loader);
+        }
+        
         private void TryUnloadAssetWithStrategy(IAssetLoader loader)
         {
-            if (loader.ReferenceCount > 0 || UnloadStrategy.IsManual || loader.CachedAsset == null)
+            if (loader.ReferenceCount > 0 || UnloadStrategy.IsManual)
             {
                 //还有引用，或者是手动释放策略，或未加载成功，不需要卸载
                 return;
@@ -261,6 +279,7 @@ namespace PBBox.Core.AssetManagement
             if (currentTimeSec - _lastUnloadUpdateTimeSec < UnloadStrategy.IntervalSec)
             {
                 //未到更新间隔，跳过本次卸载
+                _curUnloadedAssetCountOnFrame = 0;
                 return;
             }
             if (_pendingUnloadList.Count > 0)

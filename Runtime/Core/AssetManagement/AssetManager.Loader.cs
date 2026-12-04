@@ -72,11 +72,6 @@ namespace PBBox.Core.AssetManagement
             return container.GetOrCreateLoader(key.Path);
         }
 
-        private void OnLoaderRefCountToZero(IAssetLoader loader, IAssetOperate operate)
-        {
-            TryUnloadAssetWithStrategy(loader);
-        }
-
         private class Container:IDisposable
         {
             private PbAssetManager _manager;

@@ -43,38 +43,25 @@ namespace PBBox.Core.AssetManagement
         bool IsAssetValid();
 
 
-        /// <summary>
-        /// 获取资源对象，并增加引用计数。
-        /// </summary>
-        /// <typeparam name="TAsset"></typeparam>
-        /// <returns></returns>
-        IAssetOperate<TAsset> AcquireAsset<TAsset>() where TAsset : class;
-        /// <summary>
-        /// 获取资源对象，并增加引用计数。
-        /// </summary>
-        /// <typeparam name="TAsset"></typeparam>
-        /// <param name="callback"></param>
-        /// <returns></returns>
-        IAssetOperate<IList<TAsset>> AcquireAssetList<TAsset>() where TAsset : class;
-        /// <summary>
-        /// 异步获取资源对象，并增加引用计数。
-        /// </summary>
-        /// <typeparam name="TAsset"></typeparam>
-        /// <returns></returns>
-        IAssetOperate<TAsset> AcquireAssetAsync<TAsset>(Action<TAsset> onLoadFinish) where TAsset : class;
-        /// <summary>
-        /// 获取所有资源对象，并增加引用计数。
-        /// </summary>
-        /// <typeparam name="TAsset"></typeparam>
-        /// <param name="callback"></param>
-        /// <returns></returns>
-        IAssetOperate<IList<TAsset>> AcquireAssetListAsync<TAsset>(Action<IList<TAsset>> onLoadFinish, Action<TAsset> onLoadOne) where TAsset : class;
+        IAssetOperate<TAsset> GetAssetOperate<TAsset>() where TAsset : class;
+        IAssetOperate GetAssetOperate();
 
         /// <summary>
-        /// 释放资源
+        /// 获取资源对象
         /// </summary>
-        /// <typeparam name="T">T应该是TAsset或者IList&lt;TAsset&gt;</typeparam>
-        bool ReleaseAsset<T>(T asset) where T : class;
+        IAssetOperate<TAsset> LoadOrGetAsset<TAsset>() where TAsset : class;
+        /// <summary>
+        /// 获取资源对象
+        /// </summary>
+        IAssetOperate<IList<TAsset>> LoadOrGetAssetList<TAsset>() where TAsset : class;
+        /// <summary>
+        /// 异步获取资源对象
+        /// </summary>
+        IAssetOperate<TAsset> LoadOrGetAssetAsync<TAsset>() where TAsset : class;
+        /// <summary>
+        /// 获取所有资源对象
+        /// </summary>
+        IAssetOperate<IList<TAsset>> LoadOrGetAssetListAsync<TAsset>(Action<TAsset> onLoadOne) where TAsset : class;
 
         /// <summary>
         /// 尝试卸载资源

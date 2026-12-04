@@ -18,7 +18,7 @@ namespace PBBox.Core.AssetManagement
             {
                 if (_op == null || _op.Version != _version)
                 {
-                    throw new InvalidOperationException(Log.DecoException("AssetOperate is null or version mismatch.", "AssetHandle", Log.PBBoxLoggerName));
+                    throw new InvalidOperationException("AssetOperate is null or version mismatch.");
                 }
                 return _op;
             }
@@ -38,10 +38,14 @@ namespace PBBox.Core.AssetManagement
         /// </summary>
         public bool IsAssetValid => IsValid && _op.Asset != null;
 
+        public event Action<T> OnLoadCompleteOnce { add => Operate.OnLoadCompleteOnce += value; remove => Operate.OnLoadCompleteOnce -= value; }
+        public event Action<object> OnLoadCompleteOnceObject { add => Operate.OnLoadCompleteOnceObject += value; remove => Operate.OnLoadCompleteOnceObject -= value; }
+
         public AssetHandle2(IAssetOperate<T> op)
         {
             _op = op;
             _version = op.Version;
+            _op.IncrementReferenceCount();
         }
 
         public bool Release()

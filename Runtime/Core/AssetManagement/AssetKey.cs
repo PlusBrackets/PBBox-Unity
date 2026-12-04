@@ -2,13 +2,14 @@
 // Copyright (c) 2016-2026 PlusBrackets
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace PBBox.Core.AssetManagement
 {
     [System.Serializable]
-    public partial struct AssetKey
+    public partial struct AssetKey: System.IEquatable<AssetKey>
     {
 #if UNITY_5_3_OR_NEWER
         [UnityEngine.SerializeField]
@@ -52,5 +53,31 @@ namespace PBBox.Core.AssetManagement
         {
             return $"({_loadType}):{_path}";
         }
+
+        public bool Equals(AssetKey other)
+        {
+            return _path == other._path && _loadType == other._loadType;
+        }
+
+        public override bool Equals(object obj)
+        {
+            return obj is AssetKey other && Equals(other);
+        }
+
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(_path, _loadType);
+        }
+
+        public static bool operator ==(AssetKey a, AssetKey b)
+        {
+            return a.Equals(b);
+        }
+
+        public static bool operator !=(AssetKey a, AssetKey b)
+        {
+            return !a.Equals(b);
+        }
+
     }
 }

@@ -23,6 +23,7 @@ namespace PBBox.Core.AssetManagement
         /// 引用计数减少到0时触发
         /// </summary>
         event Action<IAssetOperate> OnReferenceCountToZero;
+        event Action<object> OnLoadCompleteOnceObject;
         void IncrementReferenceCount();
         void DecrementReferenceCount();
         void Release();
@@ -32,6 +33,7 @@ namespace PBBox.Core.AssetManagement
     {
         TAsset Asset { get; }
         Task<TAsset> Task { get; }
+        event Action<TAsset> OnLoadCompleteOnce;
     }
 
 
@@ -87,9 +89,7 @@ namespace PBBox.Core.AssetManagement
         /// 加载完成一次性事件，触发后自动清空
         /// </summary>
         public event Action<TAsset> OnLoadCompleteOnce;
-
-        // 加载时新增的引用次数
-        private int _refCountIncrementInLoading = 0;
+        public event Action<object> OnLoadCompleteOnceObject;
 
         public AssetOperate(AssetKey key)
         {
@@ -116,32 +116,30 @@ namespace PBBox.Core.AssetManagement
             Asset = asset;
             IsLoading = false;
             IsDone = true;
-            if(asset == null)
-            {
-                ReferenceCount -= _refCountIncrementInLoading;
-                _refCountIncrementInLoading = 0;
-            }
             _taskSource?.TrySetResult(asset);
             _taskSourceObject?.TrySetResult(asset);
-            OnLoadCompleteOnce?.Invoke(asset);
-            OnLoadCompleteOnce = null;
+            TryInvokeLoadCompleteOnce(asset);
         }
 
-        public void SetLoadCompleteSafe(TAsset asset)
+        public void SetLoadCompleteSafe(TAsset asset, int version)
         {
-            if (!IsDone && IsLoading)
+            if (!IsDone && IsLoading && version == Version)
             {
                 SetLoadComplete(asset);
             }
         }
 
+        private void TryInvokeLoadCompleteOnce(TAsset asset)
+        {
+            OnLoadCompleteOnce?.Invoke(asset);
+            OnLoadCompleteOnce = null;
+            OnLoadCompleteOnceObject?.Invoke(asset);
+            OnLoadCompleteOnceObject = null;
+        }
+
         public void IncrementReferenceCount()
         {
             ReferenceCount++;
-            if (IsLoading)
-            {
-                _refCountIncrementInLoading++;
-            }
         }
 
         public void DecrementReferenceCount()
@@ -166,16 +164,13 @@ namespace PBBox.Core.AssetManagement
 
         public void Release()
         {
+            SetLoadCompleteSafe(null, Version);
             Version++;
             IsLoading = false;
             IsDone = false;
             Asset = null;
-            _taskSource?.TrySetCanceled();
-            _taskSourceObject?.TrySetCanceled();
             _taskSource = null;
             _taskSourceObject = null;
-            OnLoadCompleteOnce?.Invoke(null);
-            OnLoadCompleteOnce = null;
             ReferenceCount = 0;
         }
     }
