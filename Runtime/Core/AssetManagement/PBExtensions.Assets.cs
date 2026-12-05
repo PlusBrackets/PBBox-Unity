@@ -41,14 +41,14 @@ namespace PBBox
         /// <summary>
         /// 异步获取Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
-        public static AssetHandle<TAsset> AcquireAssetAsync<TAsset>(this IAssetManager manager, string key, int loadType, Action<TAsset> callBack = null) where TAsset : class
-            => manager.AcquireAssetAsync<TAsset>(new AssetKey(key, loadType), callBack);
+        public static AssetHandle<TAsset> AcquireAssetAsync<TAsset>(this IAssetManager manager, string key, int loadType, Action<AssetHandle<TAsset>> onCompleted = null) where TAsset : class
+            => manager.AcquireAssetAsync<TAsset>(new AssetKey(key, loadType), onCompleted);
 
         /// <summary>
         /// 异步获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
-        public static AssetHandle<IList<TAsset>> AcquireAssetsAsync<TAsset>(this IAssetManager manager, string key, int loadType, Action<IList<TAsset>> callBack = null, Action<TAsset> onLoadOne = null) where TAsset : class
-            => manager.AcquireAssetListAsync<TAsset>(new AssetKey(key, loadType), callBack, onLoadOne);
+        public static AssetHandle<IList<TAsset>> AcquireAssetsAsync<TAsset>(this IAssetManager manager, string key, int loadType, Action<AssetHandle<IList<TAsset>>> onCompleted = null, Action<TAsset> onLoadOne = null) where TAsset : class
+            => manager.AcquireAssetListAsync<TAsset>(new AssetKey(key, loadType), onCompleted, onLoadOne);
 
         /// <summary>
         /// 释放资源
@@ -95,14 +95,14 @@ namespace PBBox
         /// <summary>
         /// 异步获取Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
-        public static AssetHandle<TAsset> AcquireAssetAsync<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default, Action<TAsset> callBack = null) where TAsset : class
-            => manager.AcquireAssetAsync<TAsset>(new AssetKey(key, loadType), callBack);
+        public static AssetHandle<TAsset> AcquireAssetAsync<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default, Action<AssetHandle<TAsset>> onCompleted = null) where TAsset : class
+            => manager.AcquireAssetAsync<TAsset>(new AssetKey(key, loadType), onCompleted);
 
         /// <summary>
         /// 异步获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
-        public static AssetHandle<IList<TAsset>> AcquireAssetListAsync<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
-            => manager.AcquireAssetListAsync<TAsset>(new AssetKey(key, loadType), onFinish, onLoadOne);
+        public static AssetHandle<IList<TAsset>> AcquireAssetListAsync<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default, Action<AssetHandle<IList<TAsset>>> onCompleted = null, Action<TAsset> onLoadOne = null) where TAsset : class
+            => manager.AcquireAssetListAsync<TAsset>(new AssetKey(key, loadType), onCompleted, onLoadOne);
 
         /// <summary>
         /// 释放资源

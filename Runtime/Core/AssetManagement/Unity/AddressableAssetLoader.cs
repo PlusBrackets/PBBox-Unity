@@ -68,38 +68,70 @@ namespace PBBox.Core.AssetManagement.Unity
             return m_Handler.WaitForCompletion() as IList<TAsset>;
         }
 
-        protected override void LoadAssetAsync<TAsset>(Action<TAsset> onFinish)
+        protected override void LoadAssetAsync<TAsset>(Action<TAsset, Exception> onFinish)
         {
             if (IsHandleNotValidAndFailedReset())
             {
                 m_Handler = Addressables.LoadAssetAsync<TAsset>(Key.Path);
             }
+            Action<AsyncOperationHandle> callback = handle =>
+            {
+                if (handle.Status != AsyncOperationStatus.Succeeded)
+                {
+                    onFinish?.Invoke(default, new Exception("Failed to load asset."));
+                }
+                else
+                {
+                    if (handle.Result is TAsset asset)
+                    {
+                        onFinish?.Invoke(asset, null);
+                    }
+                    else
+                    {
+                        onFinish?.Invoke(default, new Exception("Failed to cast asset to the expected type."));
+                        handle.Release();
+                    }
+                }
+            };
             if (m_Handler.IsDone)
             {
-                onFinish?.Invoke(m_Handler.Result as TAsset);
+                callback(m_Handler);
                 return;
             }
-            m_Handler.Completed += handle =>
-            {
-                onFinish?.Invoke(handle.Result as TAsset);
-            };
+            m_Handler.Completed += callback;
         }
 
-        protected override void LoadAssetListAsync<TAsset>(Action<IList<TAsset>> onFinish, Action<TAsset> onLoadOne)
+        protected override void LoadAssetListAsync<TAsset>(Action<IList<TAsset>, Exception> onFinish, Action<TAsset> onLoadOne)
         {
             if (IsHandleNotValidAndFailedReset())
             {
                 m_Handler = Addressables.LoadAssetsAsync<TAsset>(Key.Path, onLoadOne);
             }
+            Action<AsyncOperationHandle> callback = handle =>
+            {
+                if (handle.Status != AsyncOperationStatus.Succeeded)
+                {
+                    onFinish?.Invoke(default, new Exception("Failed to load asset."));
+                }
+                else
+                {
+                    if (handle.Result is IList<TAsset> asset)
+                    {
+                        onFinish?.Invoke(asset, null);
+                    }
+                    else
+                    {
+                        onFinish?.Invoke(default, new Exception("Failed to cast asset to the expected type."));
+                        handle.Release();
+                    }
+                }
+            };
             if (m_Handler.IsDone)
             {
-                onFinish?.Invoke(m_Handler.Result as IList<TAsset>);
+                callback(m_Handler);
                 return;
             }
-            m_Handler.Completed += handle =>
-            {
-                onFinish?.Invoke(handle.Result as IList<TAsset>);
-            };
+            m_Handler.Completed += callback;
         }
 
         protected override bool UnloadAsset()

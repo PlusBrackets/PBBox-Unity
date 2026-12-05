@@ -9,32 +9,57 @@ using PBBox.Core.Timing;
 
 namespace PBBox.Core.AssetManagement
 {
-    public interface IAssetOperate
+    public interface IAssetOperate : IDisposable
     {
-        AssetKey Key{ get; }
+        AssetKey Key { get; }
         object AssetObj { get; }
         Task<object> TaskObj { get; }
+
         bool IsDone { get; }
-        bool IsLoading { get; }
-        int Version { get; }
         int ReferenceCount { get; }
         double LastReleaseTime { get; }
+
+        bool IsDisposed { get; }
         bool IsAssetValid { get; }
+        Exception Exception { get; }
+        AssetOperateStatus Status { get; }
+
         /// <summary>
         /// 引用计数减少到0时触发
         /// </summary>
         event Action<IAssetOperate> OnReferenceCountToZero;
-        event Action<object> OnLoadCompleteOnceObject;
+        /// <summary>
+        /// 资源加载完成时触发，触发后会自动取消订阅
+        /// </summary>
+        event Action<object> OnLoadCompletedObject;
+
         void IncrementReferenceCount();
         void DecrementReferenceCount();
-        void Release();
     }
 
     public interface IAssetOperate<TAsset> : IAssetOperate where TAsset : class
     {
         TAsset Asset { get; }
         Task<TAsset> Task { get; }
-        event Action<TAsset> OnLoadCompleteOnce;
+        /// <summary>
+        /// 资源加载完成时触发，触发后会自动取消订阅
+        /// </summary>
+        event Action<AssetHandle<TAsset>> OnLoadCompleted;
+    }
+
+    public enum AssetOperateStatus
+    {
+        None,
+        Loading,
+        Success,
+        Failed
+    }
+
+    public sealed class AssetOperateErr
+    {
+        public static readonly Exception UnknownError = new Exception("Unknown error");
+        public static readonly Exception OperateDisposedWhileLoading = new Exception("Operate disposed while loading");
+        public Exception Exception { get; set; }
     }
 
 
@@ -47,13 +72,12 @@ namespace PBBox.Core.AssetManagement
         public AssetKey Key => _key;
         public TAsset Asset { get; private set; }
         object IAssetOperate.AssetObj => Asset;
-        public bool IsDone { get; private set; } = false;
-        public bool IsLoading { get; private set; } = false;
-        public int Version { get; private set; } = 0;
-        public int LoadingVersion { get; private set; } = 0;
-
+        public bool IsDone => Status == AssetOperateStatus.Success || Status == AssetOperateStatus.Failed;
+        public bool IsDisposed { get; private set; } = false;
+        public Exception Exception { get; private set; } = null;
         public int ReferenceCount { get; private set; } = 0;
         public double LastReleaseTime { get; private set; } = 0.0;
+        public AssetOperateStatus Status { get; private set; } = AssetOperateStatus.None;
         public Task<TAsset> Task
         {
             get
@@ -61,9 +85,13 @@ namespace PBBox.Core.AssetManagement
                 if (_taskSource == null)
                 {
                     _taskSource = new TaskCompletionSource<TAsset>(TaskCreationOptions.RunContinuationsAsynchronously);
-                    if (IsDone)
+                    if (Status == AssetOperateStatus.Success)
                     {
                         _taskSource.SetResult(Asset);
+                    }
+                    else if (Status == AssetOperateStatus.Failed)
+                    {
+                        _taskSource.SetException(Exception ?? new Exception("Unknown error"));
                     }
                 }
                 return _taskSource.Task;
@@ -76,9 +104,13 @@ namespace PBBox.Core.AssetManagement
                 if (_taskSourceObject == null)
                 {
                     _taskSourceObject = new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);
-                    if (IsDone)
+                    if (Status == AssetOperateStatus.Success)
                     {
                         _taskSourceObject.SetResult(Asset);
+                    }
+                    else if (Status == AssetOperateStatus.Failed)
+                    {
+                        _taskSourceObject.SetException(Exception ?? new Exception("Unknown error"));
                     }
                 }
                 return _taskSourceObject.Task;
@@ -106,8 +138,8 @@ namespace PBBox.Core.AssetManagement
         /// <summary>
         /// 加载完成一次性事件，触发后自动清空
         /// </summary>
-        public event Action<TAsset> OnLoadCompleteOnce;
-        public event Action<object> OnLoadCompleteOnceObject;
+        public event Action<AssetHandle<TAsset>> OnLoadCompleted;
+        public event Action<object> OnLoadCompletedObject;
 
 
         public AssetOperate(AssetKey key)
@@ -115,11 +147,13 @@ namespace PBBox.Core.AssetManagement
             _key = key;
         }
 
-        public virtual int SetLoadStart()
+        public virtual bool TrySetLoadStart()
         {
-            LoadingVersion++;
-            IsLoading = true;
-            IsDone = false;
+            if (Status == AssetOperateStatus.Loading)
+            {
+                return false;
+            }
+            Status = AssetOperateStatus.Loading;
             Asset = null;
             if (_taskSource != null && _taskSource.Task.IsCompleted)
             {
@@ -129,36 +163,46 @@ namespace PBBox.Core.AssetManagement
             {
                 _taskSourceObject = null;
             }
-            return LoadingVersion;
+            return true;
         }
 
-        public virtual void SetLoadComplete(TAsset asset)
-        {
-            Asset = asset;
-            IsLoading = false;
-            IsDone = true;
-            _taskSource?.TrySetResult(asset);
-            _taskSourceObject?.TrySetResult(asset);
-            TryInvokeLoadCompleteOnce(asset);
-        }
 
-        public void SetLoadCompleteSafe(TAsset asset, int loadingVersion)
+        public bool TrySetLoadComplete(TAsset asset, Exception exception)
         {
-            if (!IsDone && IsLoading && loadingVersion == LoadingVersion)
+            if (Status != AssetOperateStatus.Loading)
             {
-                SetLoadComplete(asset);
+                return false;
             }
+            Status = exception != null ? AssetOperateStatus.Failed : AssetOperateStatus.Success;
+            Asset = asset;
+            Exception = exception;
+            if (exception != null)
+            {
+                _taskSource?.TrySetException(exception);
+                _taskSourceObject?.TrySetException(exception);
+            }
+            else
+            {
+                _taskSource?.TrySetResult(asset);
+                _taskSourceObject?.TrySetResult(asset);
+            }
+            InvokeLoadCompleteOnce(asset);
+            if (Status == AssetOperateStatus.Failed)
+            {
+                Dispose();
+            }
+            return true;
         }
 
-        private void TryInvokeLoadCompleteOnce(TAsset asset)
+        private void InvokeLoadCompleteOnce(TAsset asset)
         {
-            var onLoadCompleteOnce = OnLoadCompleteOnce;
-            var onLoadCompleteOnceObject = OnLoadCompleteOnceObject;
-            OnLoadCompleteOnce = null;
-            OnLoadCompleteOnceObject = null;
+            var onLoadCompleteOnce = OnLoadCompleted;
+            var onLoadCompleteOnceObject = OnLoadCompletedObject;
+            OnLoadCompleted = null;
+            OnLoadCompletedObject = null;
             try
             {
-                onLoadCompleteOnce?.Invoke(asset);
+                onLoadCompleteOnce?.Invoke(new AssetHandle<TAsset>(this));
                 onLoadCompleteOnceObject?.Invoke(asset);
             }
             catch (Exception ex)
@@ -175,11 +219,6 @@ namespace PBBox.Core.AssetManagement
         public void DecrementReferenceCount()
         {
             ReferenceCount--;
-            CheckRefCountZero();
-        }
-
-        private void CheckRefCountZero()
-        {
             if (ReferenceCount <= 0)
             {
                 if (ReferenceCount < 0)
@@ -192,16 +231,27 @@ namespace PBBox.Core.AssetManagement
             }
         }
 
-        public void Release()
+        public void Dispose()
         {
-            SetLoadCompleteSafe(null, LoadingVersion);
-            LoadingVersion++;
-            Version++;
-            IsLoading = false;
-            IsDone = false;
+            if (IsDisposed)
+            {
+                return;
+            }
+            IsDisposed = true;
+            if (Status == AssetOperateStatus.Loading)
+            {
+                TrySetLoadComplete(null, new Exception("Operate disposed while loading"));
+            }
+            else
+            {
+                _taskSource = null;
+                _taskSourceObject = null;
+            }
             Asset = null;
-            _taskSource = null;
-            _taskSourceObject = null;
+            OnLoadCompleted = null;
+            OnLoadCompletedObject = null;
+            OnReferenceCountToZero = null;
+            Status = AssetOperateStatus.Failed;
             ReferenceCount = 0;
         }
     }

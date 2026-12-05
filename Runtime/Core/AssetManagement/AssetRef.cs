@@ -86,7 +86,7 @@ namespace PBBox.Core.AssetManagement
             {
                 if (_handle.IsValid && _handle.IsLoading)
                 {
-                    _handle.OnLoadCompleteOnce += onFinish;
+                    _handle.OnLoadCompleted += handle => onFinish.Invoke(handle.IsAssetValid ? handle.Asset : null);
                 }
                 else
                 {

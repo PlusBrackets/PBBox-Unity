@@ -136,7 +136,7 @@ namespace PBBox.UI
             //        () => _handler != null && !_handler.IsReleased,
             //        cost: loadCost);
             ActionQueue.Get(actionQueueName).Do(
-                    () => m_AssetManager.AcquireAssetAsync<Sprite>(_handler.SpriteName, m_SpriteLoaderType, sp => OnSpriteLoaded(sp, _handler)),
+                    () => m_AssetManager.AcquireAssetAsync<Sprite>(_handler.SpriteName, m_SpriteLoaderType, handle => OnSpriteLoaded(handle.IsValid ? handle.Asset : null, _handler)),
                     () => _handler != null && !_handler.IsReleased,
                     cost: loadCost);
             

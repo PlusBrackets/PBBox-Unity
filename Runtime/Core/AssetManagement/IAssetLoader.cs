@@ -42,27 +42,31 @@ namespace PBBox.Core.AssetManagement
         /// <returns></returns>
         bool IsAssetValid();
 
+        IAssetOperate<TAsset> GetOperate<TAsset>() where TAsset : class;
+        IAssetOperate GetOperate();
 
-        IAssetOperate<TAsset> GetAssetOperate<TAsset>() where TAsset : class;
-        IAssetOperate GetAssetOperate();
+        /// <summary>
+        /// 获取资源对象，并增加引用计数
+        /// </summary>
+        IAssetOperate<TAsset> AcquireAsset<TAsset>() where TAsset : class;
+        /// <summary>
+        /// 获取资源对象，并增加引用计数
+        /// </summary>
+        IAssetOperate<IList<TAsset>> AcquireAssetList<TAsset>() where TAsset : class;
+        /// <summary>
+        /// 异步获取资源对象，并增加引用计数
+        /// </summary>
+        IAssetOperate<TAsset> AcquireAssetAsync<TAsset>() where TAsset : class;
+        /// <summary>
+        /// 获取所有资源对象，并增加引用计数
+        /// </summary>
+        IAssetOperate<IList<TAsset>> AcquireAssetListAsync<TAsset>(Action<TAsset> onLoadOne) where TAsset : class;
 
         /// <summary>
-        /// 获取资源对象
+        /// 尝试释放资源，如asset和当前缓存的资源相同，成功，减少引用计数
         /// </summary>
-        IAssetOperate<TAsset> LoadOrGetAsset<TAsset>() where TAsset : class;
-        /// <summary>
-        /// 获取资源对象
-        /// </summary>
-        IAssetOperate<IList<TAsset>> LoadOrGetAssetList<TAsset>() where TAsset : class;
-        /// <summary>
-        /// 异步获取资源对象
-        /// </summary>
-        IAssetOperate<TAsset> LoadOrGetAssetAsync<TAsset>() where TAsset : class;
-        /// <summary>
-        /// 获取所有资源对象
-        /// </summary>
-        IAssetOperate<IList<TAsset>> LoadOrGetAssetListAsync<TAsset>(Action<TAsset> onLoadOne) where TAsset : class;
-
+        /// <typeparam name="T"></typeparam>
+        bool ReleaseAsset<T>(T asset) where T : class;
         /// <summary>
         /// 尝试卸载资源
         /// </summary>

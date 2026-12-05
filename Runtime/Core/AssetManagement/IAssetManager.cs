@@ -37,18 +37,18 @@ namespace PBBox.Core.AssetManagement
         /// <typeparam name="TAsset"></typeparam>
         /// <param name="key"></param>
         /// <param name="loadType"></param>
-        /// <param name="onFinish"></param>
+        /// <param name="onCompleted"></param>
         /// <returns></returns>
-        AssetHandle<TAsset> AcquireAssetAsync<TAsset>(AssetKey key, Action<TAsset> onFinish = null) where TAsset : class;
+        AssetHandle<TAsset> AcquireAssetAsync<TAsset>(AssetKey key, Action<AssetHandle<TAsset>> onCompleted = null) where TAsset : class;
         /// <summary>
         /// 异步获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
         /// <typeparam name="TAsset"></typeparam>
         /// <param name="key"></param>
         /// <param name="loadType"></param>
-        /// <param name="onFinish"></param>
+        /// <param name="onCompleted"></param>
         /// <returns></returns>
-        AssetHandle<IList<TAsset>> AcquireAssetListAsync<TAsset>(AssetKey key, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class;
+        AssetHandle<IList<TAsset>> AcquireAssetListAsync<TAsset>(AssetKey key, Action<AssetHandle<IList<TAsset>>> onCompleted = null, Action<TAsset> onLoadOne = null) where TAsset : class;
 
 
         /// <summary>

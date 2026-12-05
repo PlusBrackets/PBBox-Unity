@@ -37,7 +37,7 @@ namespace PBBox.Core.AssetManagement.Unity
             return ConvertToList<TAsset>(array);
         }
 
-        protected override void LoadAssetAsync<TAsset>(System.Action<TAsset> onFinish)
+        protected override void LoadAssetAsync<TAsset>(System.Action<TAsset, System.Exception> onFinish)
         {
             Resources.LoadAsync(Key.Path, typeof(TAsset)).completed += (op) =>
             {
@@ -45,22 +45,30 @@ namespace PBBox.Core.AssetManagement.Unity
                 {
                     if (IsDisposed)
                     {
-                        onFinish?.Invoke(default);
+                        onFinish?.Invoke(default, null);
                         TryUnloadAssetInternal(request.asset);
                     }
                     else
                     {
-                        onFinish?.Invoke(request.asset as TAsset);
+                        var asset = request.asset as TAsset;
+                        if (asset == null)
+                        {
+                            onFinish?.Invoke(default, new System.Exception("Resource not found."));
+                        }
+                        else
+                        {
+                            onFinish?.Invoke(asset, null);
+                        }
                     }
                 }
                 else
                 {
-                    onFinish?.Invoke(default);
+                    onFinish?.Invoke(default, new System.Exception("ResourceRequest failed."));
                 }
             };
         }
 
-        protected override void LoadAssetListAsync<TAsset>(System.Action<IList<TAsset>> onFinish, System.Action<TAsset> onLoadOne)
+        protected override void LoadAssetListAsync<TAsset>(System.Action<IList<TAsset>, System.Exception> onFinish, System.Action<TAsset> onLoadOne)
         {
             Log.Warning("Resources API does not support async loading for multiple assets.", LogTag, Log.PBBoxLoggerName);
             var array = Resources.LoadAll(Key.Path, typeof(TAsset));
@@ -72,7 +80,14 @@ namespace PBBox.Core.AssetManagement.Unity
                     onLoadOne.Invoke(asset);
                 }
             }
-            onFinish?.Invoke(result);
+            if (result == null)
+            {
+                onFinish?.Invoke(null, new System.Exception("Resource not found."));
+            }
+            else
+            {
+                onFinish?.Invoke(result, null);
+            }
         }
         
         protected override bool UnloadAsset()
