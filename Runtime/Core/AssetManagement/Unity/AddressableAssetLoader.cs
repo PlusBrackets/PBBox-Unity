@@ -35,7 +35,7 @@ namespace PBBox.Core.AssetManagement.Unity
             }
             if (m_Handler.Status == AsyncOperationStatus.Failed)
             {
-                m_Handler.Release();
+                TryReleaseHandle(m_Handler);
                 return true;
             }
             return false;
@@ -47,11 +47,7 @@ namespace PBBox.Core.AssetManagement.Unity
             {
                 m_Handler = Addressables.LoadAssetAsync<TAsset>(Key.Path);
             }
-            if (m_Handler.IsDone)
-            {
-                return m_Handler.Result as TAsset;
-            }
-            return m_Handler.WaitForCompletion() as TAsset;
+            return GetSyncResult<TAsset>(m_Handler);
         }
 
 
@@ -61,20 +57,34 @@ namespace PBBox.Core.AssetManagement.Unity
             {
                 m_Handler = Addressables.LoadAssetsAsync<TAsset>(Key.Path, null);
             }
-            if (m_Handler.IsDone)
-            {
-                return m_Handler.Result as IList<TAsset>;
-            }
-            return m_Handler.WaitForCompletion() as IList<TAsset>;
+            return GetSyncResult<IList<TAsset>>(m_Handler);
         }
 
-        private void TryReleaseHandle()
+        private TResult GetSyncResult<TResult>(AsyncOperationHandle handle) where TResult : class
         {
-            if (m_Handler.IsValid())
+            if (!handle.IsValid())
             {
-                m_Handler.Release();
-                m_Handler = default;
+                return null;
             }
+            TResult result;
+            try
+            {
+                result = (handle.IsDone ? handle.Result : handle.WaitForCompletion()) as TResult;
+            }
+            catch
+            {
+                if (handle.IsValid() && handle.IsDone && handle.Status == AsyncOperationStatus.Failed)
+                {
+                    TryReleaseHandle(handle);
+                }
+                throw;
+            }
+            if (!handle.IsValid() || (handle.IsDone && (handle.Status != AsyncOperationStatus.Succeeded || result == null)))
+            {
+                TryReleaseHandle(handle);
+                return null;
+            }
+            return result;
         }
         
         protected override void LoadAssetAsync<TAsset>(Action<TAsset, Exception> onFinish)
@@ -83,36 +93,14 @@ namespace PBBox.Core.AssetManagement.Unity
             {
                 m_Handler = Addressables.LoadAssetAsync<TAsset>(Key.Path);
             }
-            Action<AsyncOperationHandle> callback = handle =>
-            {
-                Exception ex = null;
-                if (IsDisposed)
-                {
-                    ex = new Exception("Addressable loader disposed.");
-                }
-                else if (!handle.IsValid() || handle.Status != AsyncOperationStatus.Succeeded)
-                {
-                    ex = new Exception("Failed to load asset.");
-                }
-                var result = handle.Result as TAsset;
-                if (result == null)
-                {
-                    ex = new Exception("Failed to load asset.");
-                }
-                if (ex != null)
-                {
-                    TryReleaseHandle();
-                }
-                onFinish?.Invoke(result, ex);
-            };
             if (m_Handler.IsDone)
             {
-                callback(m_Handler);
+                GetAsyncResult<TAsset>(m_Handler, onFinish);
                 return;
             }
-            m_Handler.Completed += callback;
+            m_Handler.Completed += handle => GetAsyncResult<TAsset>(handle, onFinish);
         }
-        
+
 
         protected override void LoadAssetListAsync<TAsset>(Action<IList<TAsset>, Exception> onFinish, Action<TAsset> onLoadOne)
         {
@@ -120,43 +108,49 @@ namespace PBBox.Core.AssetManagement.Unity
             {
                 m_Handler = Addressables.LoadAssetsAsync<TAsset>(Key.Path, onLoadOne);
             }
-            Action<AsyncOperationHandle> callback = handle =>
-            {
-                Exception ex = null;
-                if (IsDisposed)
-                {
-                    ex = new Exception("Addressable loader disposed.");
-                }
-                else if (!handle.IsValid() || handle.Status != AsyncOperationStatus.Succeeded)
-                {
-                    ex = new Exception("Failed to load assets.");
-                }
-                var result = handle.Result as IList<TAsset>;
-                if(result == null)
-                {
-                    ex = new Exception("Failed to load assets.");
-                }
-                if (ex != null)
-                {
-                    TryReleaseHandle();
-                }
-                onFinish?.Invoke(result, ex);
-            };
             if (m_Handler.IsDone)
             {
-                callback(m_Handler);
+                GetAsyncResult<IList<TAsset>>(m_Handler, onFinish);
                 return;
             }
-            m_Handler.Completed += callback;
+            m_Handler.Completed += handle => GetAsyncResult<IList<TAsset>>(handle, onFinish);
+        }
+
+        private void GetAsyncResult<T>(AsyncOperationHandle handle, Action<T, Exception> onFinish) where T : class
+        {
+            Exception ex = null;
+            if (IsDisposed)
+            {
+                ex = new Exception("Addressable loader disposed.");
+            }
+            else if (!handle.IsValid() || handle.Status != AsyncOperationStatus.Succeeded)
+            {
+                ex = new Exception("Failed to load asset.");
+            }
+            var result = handle.IsValid() ? handle.Result as T : null;
+            if (result == null && ex == null)
+            {
+                ex = new Exception("Failed to load asset.");
+            }
+            if (ex != null)
+            {
+                TryReleaseHandle(handle);
+            }
+            onFinish?.Invoke(result, ex);
+        }
+        
+        private void TryReleaseHandle(AsyncOperationHandle handle)
+        {
+            if (m_Handler.IsValid() && m_Handler.Equals(handle))
+            {
+                m_Handler = default;
+                handle.Release();
+            }
         }
 
         protected override bool UnloadAsset()
         {
-            if (m_Handler.IsValid())
-            {
-                m_Handler.Release();
-                m_Handler = default;
-            }
+            TryReleaseHandle(m_Handler);
             return true;
         }
 
