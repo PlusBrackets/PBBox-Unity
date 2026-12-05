@@ -8,7 +8,7 @@ using System.Runtime.CompilerServices;
 
 namespace PBBox.Core.AssetManagement
 {
-    internal sealed partial class PbAssetManager : IAssetLoaderManager
+    internal sealed partial class AssetManager : IAssetLoaderManager
     {
         /// <summary>
         /// 加载器容器列表
@@ -74,13 +74,13 @@ namespace PBBox.Core.AssetManagement
 
         private class Container:IDisposable
         {
-            private PbAssetManager _manager;
+            private AssetManager _manager;
 
             public int LoaderTypeId { get; set; }
             public Dictionary<string, IAssetLoader> Loaders { get; } = new Dictionary<string, IAssetLoader>();
             public Func<AssetKey, IAssetLoader> LoaderFactory { get; set; } = null;
 
-            public Container(PbAssetManager manager)
+            public Container(AssetManager manager)
             {
                 _manager = manager;
             }
