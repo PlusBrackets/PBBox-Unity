@@ -68,6 +68,15 @@ namespace PBBox.Core.AssetManagement.Unity
             return m_Handler.WaitForCompletion() as IList<TAsset>;
         }
 
+        private void TryReleaseHandle()
+        {
+            if (m_Handler.IsValid())
+            {
+                m_Handler.Release();
+                m_Handler = default;
+            }
+        }
+        
         protected override void LoadAssetAsync<TAsset>(Action<TAsset, Exception> onFinish)
         {
             if (IsHandleNotValidAndFailedReset())
@@ -76,22 +85,25 @@ namespace PBBox.Core.AssetManagement.Unity
             }
             Action<AsyncOperationHandle> callback = handle =>
             {
-                if (handle.Status != AsyncOperationStatus.Succeeded)
+                Exception ex = null;
+                if (IsDisposed)
                 {
-                    onFinish?.Invoke(default, new Exception("Failed to load asset."));
+                    ex = new Exception("Addressable loader disposed.");
                 }
-                else
+                else if (!handle.IsValid() || handle.Status != AsyncOperationStatus.Succeeded)
                 {
-                    if (handle.Result is TAsset asset)
-                    {
-                        onFinish?.Invoke(asset, null);
-                    }
-                    else
-                    {
-                        onFinish?.Invoke(default, new Exception("Failed to cast asset to the expected type."));
-                        handle.Release();
-                    }
+                    ex = new Exception("Failed to load asset.");
                 }
+                var result = handle.Result as TAsset;
+                if (result == null)
+                {
+                    ex = new Exception("Failed to load asset.");
+                }
+                if (ex != null)
+                {
+                    TryReleaseHandle();
+                }
+                onFinish?.Invoke(result, ex);
             };
             if (m_Handler.IsDone)
             {
@@ -100,6 +112,7 @@ namespace PBBox.Core.AssetManagement.Unity
             }
             m_Handler.Completed += callback;
         }
+        
 
         protected override void LoadAssetListAsync<TAsset>(Action<IList<TAsset>, Exception> onFinish, Action<TAsset> onLoadOne)
         {
@@ -109,22 +122,25 @@ namespace PBBox.Core.AssetManagement.Unity
             }
             Action<AsyncOperationHandle> callback = handle =>
             {
-                if (handle.Status != AsyncOperationStatus.Succeeded)
+                Exception ex = null;
+                if (IsDisposed)
                 {
-                    onFinish?.Invoke(default, new Exception("Failed to load asset."));
+                    ex = new Exception("Addressable loader disposed.");
                 }
-                else
+                else if (!handle.IsValid() || handle.Status != AsyncOperationStatus.Succeeded)
                 {
-                    if (handle.Result is IList<TAsset> asset)
-                    {
-                        onFinish?.Invoke(asset, null);
-                    }
-                    else
-                    {
-                        onFinish?.Invoke(default, new Exception("Failed to cast asset to the expected type."));
-                        handle.Release();
-                    }
+                    ex = new Exception("Failed to load assets.");
                 }
+                var result = handle.Result as IList<TAsset>;
+                if(result == null)
+                {
+                    ex = new Exception("Failed to load assets.");
+                }
+                if (ex != null)
+                {
+                    TryReleaseHandle();
+                }
+                onFinish?.Invoke(result, ex);
             };
             if (m_Handler.IsDone)
             {
@@ -138,7 +154,7 @@ namespace PBBox.Core.AssetManagement.Unity
         {
             if (m_Handler.IsValid())
             {
-                Addressables.Release(m_Handler);
+                m_Handler.Release();
                 m_Handler = default;
             }
             return true;

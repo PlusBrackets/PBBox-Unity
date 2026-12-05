@@ -47,7 +47,8 @@ namespace PBBox.Core.AssetManagement
         private AssetOperate<T> GetOrCreateValidOperate<T>() where T : class
         {
             AssetOperate<T> op = null;
-            if (Operate == null || Operate.IsDisposed || Operate.Status == AssetOperateStatus.Failed || Operate.IsAssetValid)
+            if (Operate == null || Operate.IsDisposed || Operate.Status == AssetOperateStatus.Failed 
+                || (Operate.Status == AssetOperateStatus.Success && !Operate.IsAssetValid))
             {
                 Operate?.Dispose();
                 Operate = op = CreateOperate<T>();
@@ -102,12 +103,17 @@ namespace PBBox.Core.AssetManagement
                 {
                     if (!isloadInAsyncLoading)
                     {
-                        // 避免占用异步加载的设置
+                        // 同步加载发生异常，设置加载完成状态
                         op.TrySetLoadComplete(asset, ex);
+                    }
+                    else
+                    {
+                        // 异步加载中发生异常，回滚引用计数
+                        op.DecrementReferenceCount();
                     }
                     throw;
                 }
-                op.TrySetLoadComplete(asset, null);
+                op.TrySetLoadComplete(asset, asset != null ? null : new Exception("Failed to load asset."));
             }
             return op;
         }
@@ -132,9 +138,13 @@ namespace PBBox.Core.AssetManagement
                     {
                         op.TrySetLoadComplete(null, ex);
                     }
+                    else
+                    {
+                        op.DecrementReferenceCount();
+                    }
                     throw;
                 }
-                op.TrySetLoadComplete(assetList, null);
+                op.TrySetLoadComplete(assetList, assetList != null ? null : new Exception("Failed to load asset list."));
             }
             return op;
         }
@@ -152,7 +162,7 @@ namespace PBBox.Core.AssetManagement
                 op.TrySetLoadStart();
                 try
                 {
-                    LoadAssetAsync<TAsset>((asset, ex) => op.TrySetLoadComplete(asset, ex));
+                    LoadAssetAsync<TAsset>((asset, ex) => op.TrySetLoadComplete(asset, asset == null ? ex ?? new Exception("Failed to load asset.") : ex));
                 }
                 catch(Exception ex)
                 {
@@ -177,7 +187,7 @@ namespace PBBox.Core.AssetManagement
                 op.TrySetLoadStart();
                 try
                 {
-                    LoadAssetListAsync<TAsset>((asset, ex) => op.TrySetLoadComplete(asset, ex), onLoadOne);
+                    LoadAssetListAsync<TAsset>((asset, ex) => op.TrySetLoadComplete(asset, asset == null ? ex ?? new Exception("Failed to load asset list.") : ex), onLoadOne);
                 }
                 catch(Exception ex)
                 {

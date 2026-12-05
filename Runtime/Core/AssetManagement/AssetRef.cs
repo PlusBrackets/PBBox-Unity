@@ -30,6 +30,7 @@ namespace PBBox.Core.AssetManagement
         /// 是否有效且存在资源实例
         /// </summary>
         public bool IsAssetValid => !_isDisposed && _handle.IsAssetValid;
+        public Exception Exception => _handle.Exception;
 
         public AssetRef(AssetKey key)
         {

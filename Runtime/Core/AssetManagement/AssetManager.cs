@@ -68,11 +68,13 @@ namespace PBBox.Core.AssetManagement
                 }
                 catch (Exception ex)
                 {
+                    handle = new AssetHandle<TAsset>(ex);
                     Log.Error($"Failed to acquire asset for key '{key}': {ex.Message}", nameof(IAssetManager), Log.PBBoxLoggerName);
                 }
             }
             else
             {
+                handle = new AssetHandle<TAsset>(new Exception($"AssetLoader '{key}' not found."));
                 Log.Error($"AssetLoader '{key}' not found.", nameof(IAssetManager), Log.PBBoxLoggerName);
             }
             return handle;

@@ -26,7 +26,7 @@ namespace PBBox.Core.AssetManagement
         {
             if (array == null)
             {
-                return new List<TObject>();
+                return null;
             }
             var list = new List<TObject>();
             foreach (var item in array)

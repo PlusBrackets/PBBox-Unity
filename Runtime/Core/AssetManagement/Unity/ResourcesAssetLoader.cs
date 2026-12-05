@@ -45,7 +45,7 @@ namespace PBBox.Core.AssetManagement.Unity
                 {
                     if (IsDisposed)
                     {
-                        onFinish?.Invoke(default, null);
+                        onFinish?.Invoke(default, new System.Exception("Resource loader disposed."));
                         TryUnloadAssetInternal(request.asset);
                     }
                     else

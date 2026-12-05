@@ -30,14 +30,14 @@ namespace PBBox.Core.AssetManagement
             {
                 if (_op == null || _op.IsDisposed)
                 {
-                    throw new InvalidOperationException("AssetOperate is null or version mismatch.");
+                    throw new InvalidOperationException("AssetOperate is null or disposed.");
                 }
                 return _op;
             }
         }
 
         public AssetKey Key => _op?.Key ?? default;
-        public Task<T> Task => Operate.Task;
+        public Task<T> Task => _op?.Task?? System.Threading.Tasks.Task.FromException<T>(Exception ?? new Exception("AssetOperate is null."));
         public bool IsDone => Exception != null || (_op?.IsDone ?? false);
         public bool IsLoading => _op?.Status == AssetOperateStatus.Loading;
         public AssetOperateStatus Status => _op?.Status ?? AssetOperateStatus.Failed;
@@ -45,7 +45,7 @@ namespace PBBox.Core.AssetManagement
         /// <summary>
         /// 是否有效，未被释放、资源已加载或正在加载中、且未过期
         /// </summary>
-        public bool IsValid => _op != null && !_op.IsDisposed;
+        public bool IsValid => _op != null && !_op.IsDisposed && (_state == null || !_state.IsDisposed);
         /// <summary>
         /// 是否有效且存在资源实例
         /// </summary>
@@ -102,9 +102,9 @@ namespace PBBox.Core.AssetManagement
         }
 
         /// <summary>
-        /// 为该AssetHandle创建一个引用状态，避免传参导致的多个可释放副本
+        /// 为该AssetHandle创建一个共享引用状态，避免传参导致的多个可释放副本
         /// </summary>
-        public AssetHandle<T> Retain()
+        public AssetHandle<T> EnableSharedReleaseState()
         {
             if (_state == null && IsValid)
             {
