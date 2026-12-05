@@ -21,7 +21,7 @@ namespace PBBox.Core.AssetManagement
         /// <param name="key"></param>
         /// <param name="loadType"></param>
         /// <returns></returns>
-        AssetHandle2<TAsset> AcquireAsset<TAsset>(AssetKey key) where TAsset : class;
+        AssetHandle<TAsset> AcquireAsset<TAsset>(AssetKey key) where TAsset : class;
         /// <summary>
         /// 获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
@@ -29,7 +29,7 @@ namespace PBBox.Core.AssetManagement
         /// <param name="key"></param>
         /// <param name="loadType"></param>
         /// <returns></returns>
-        AssetHandle2<IList<TAsset>> AcquireAssetList<TAsset>(AssetKey key) where TAsset : class;
+        AssetHandle<IList<TAsset>> AcquireAssetList<TAsset>(AssetKey key) where TAsset : class;
 
         /// <summary>
         /// 异步获取Asset并增加引用次数，如果未加载则先加载再返回
@@ -39,7 +39,7 @@ namespace PBBox.Core.AssetManagement
         /// <param name="loadType"></param>
         /// <param name="onFinish"></param>
         /// <returns></returns>
-        AssetHandle2<TAsset> AcquireAssetAsync<TAsset>(AssetKey key, Action<TAsset> onFinish = null) where TAsset : class;
+        AssetHandle<TAsset> AcquireAssetAsync<TAsset>(AssetKey key, Action<TAsset> onFinish = null) where TAsset : class;
         /// <summary>
         /// 异步获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
@@ -48,7 +48,7 @@ namespace PBBox.Core.AssetManagement
         /// <param name="loadType"></param>
         /// <param name="onFinish"></param>
         /// <returns></returns>
-        AssetHandle2<IList<TAsset>> AcquireAssetListAsync<TAsset>(AssetKey key, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class;
+        AssetHandle<IList<TAsset>> AcquireAssetListAsync<TAsset>(AssetKey key, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class;
 
 
         /// <summary>
@@ -59,7 +59,7 @@ namespace PBBox.Core.AssetManagement
         /// <summary>
         /// 释放资源的引用计数，如果引用计数为0，则根据卸载策略进行资源卸载
         /// </summary>
-        bool ReleaseAsset<T>(AssetHandle2<T> handle) where T : class;
+        bool ReleaseAsset<T>(AssetHandle<T> handle) where T : class;
 
         /// <summary>
         /// 设置所有加载类型的卸载策略

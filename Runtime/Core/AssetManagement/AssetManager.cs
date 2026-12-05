@@ -55,7 +55,7 @@ namespace PBBox.Core.AssetManagement
         partial void RegisterDefaultUnloadStrategy();
         partial void RegisterLoaderFactories();
 
-        public AssetHandle2<TAsset> AcquireAsset<TAsset>(AssetKey key) where TAsset : class
+        public AssetHandle<TAsset> AcquireAsset<TAsset>(AssetKey key) where TAsset : class
         {
             var loader = GetLoader(key);
             if (loader != null)
@@ -63,7 +63,7 @@ namespace PBBox.Core.AssetManagement
                 try
                 {
                     var operate = loader.LoadOrGetAsset<TAsset>();
-                    return new AssetHandle2<TAsset>(operate);
+                    return new AssetHandle<TAsset>(operate);
                 }
                 catch (Exception ex)
                 {
@@ -77,7 +77,7 @@ namespace PBBox.Core.AssetManagement
             return default;
         }
 
-        public AssetHandle2<IList<TAsset>> AcquireAssetList<TAsset>(AssetKey key) where TAsset : class
+        public AssetHandle<IList<TAsset>> AcquireAssetList<TAsset>(AssetKey key) where TAsset : class
         {
             var loader = GetLoader(key);
             if (loader != null)
@@ -85,7 +85,7 @@ namespace PBBox.Core.AssetManagement
                 try
                 {
                     var operate = loader.LoadOrGetAssetList<TAsset>();
-                    return new AssetHandle2<IList<TAsset>>(operate);
+                    return new AssetHandle<IList<TAsset>>(operate);
                 }
                 catch (Exception ex)
                 {
@@ -99,7 +99,7 @@ namespace PBBox.Core.AssetManagement
             return default;
         }
 
-        public AssetHandle2<TAsset> AcquireAssetAsync<TAsset>(AssetKey key, Action<TAsset> onFinish = null) where TAsset : class
+        public AssetHandle<TAsset> AcquireAssetAsync<TAsset>(AssetKey key, Action<TAsset> onFinish = null) where TAsset : class
         {
             var loader = GetLoader(key);
             if (loader != null)
@@ -107,7 +107,7 @@ namespace PBBox.Core.AssetManagement
                 try
                 {
                     var operate = loader.LoadOrGetAssetAsync<TAsset>();
-                    var handle = new AssetHandle2<TAsset>(operate);
+                    var handle = new AssetHandle<TAsset>(operate);
                     if (operate.IsDone)
                     {
                         try
@@ -140,7 +140,7 @@ namespace PBBox.Core.AssetManagement
             return default;
         }
 
-        public AssetHandle2<IList<TAsset>> AcquireAssetListAsync<TAsset>(AssetKey key, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
+        public AssetHandle<IList<TAsset>> AcquireAssetListAsync<TAsset>(AssetKey key, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
         {
             var loader = GetLoader(key);
             if (loader != null)
@@ -148,7 +148,7 @@ namespace PBBox.Core.AssetManagement
                 try
                 {
                     var operate = loader.LoadOrGetAssetListAsync<TAsset>(onLoadOne);
-                    var handle = new AssetHandle2<IList<TAsset>>(operate);
+                    var handle = new AssetHandle<IList<TAsset>>(operate);
                     if (operate.IsDone)
                     {
                         try
@@ -196,7 +196,7 @@ namespace PBBox.Core.AssetManagement
             return true;
         }
 
-        public bool ReleaseAsset<T>(AssetHandle2<T> handle) where T : class
+        public bool ReleaseAsset<T>(AssetHandle<T> handle) where T : class
         {
             if (!handle.IsValid)
             {
@@ -296,6 +296,10 @@ namespace PBBox.Core.AssetManagement
             {
                 foreach (var loader in _pendingUnloadList)
                 {
+                    if (IsUnloadMaxCountReached())
+                    {
+                        break;
+                    }
                     if (loader.ReferenceCount > 0)
                     {
                         //还有引用，不需要卸载
@@ -315,10 +319,6 @@ namespace PBBox.Core.AssetManagement
                     // 资源已成功卸载，加入移除列表
                     _removePendingUnloadList.Add(loader);
                     _curUnloadedAssetCountOnFrame++;
-                    if (IsUnloadMaxCountReached())
-                    {
-                        break;
-                    }
                 }
                 // 移除已成功卸载的资源加载器
                 _pendingUnloadList.ExceptWith(_removePendingUnloadList);

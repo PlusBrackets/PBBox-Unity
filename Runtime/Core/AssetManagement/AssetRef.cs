@@ -16,7 +16,7 @@ namespace PBBox.Core.AssetManagement
         protected AssetKey _key;
 
         [NonSerialized]
-        private AssetHandle2<T> _handle;
+        private AssetHandle<T> _handle;
         [NonSerialized]
         private bool _isDisposed;
 

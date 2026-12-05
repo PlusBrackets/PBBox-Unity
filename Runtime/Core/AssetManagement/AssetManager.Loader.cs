@@ -102,9 +102,9 @@ namespace PBBox.Core.AssetManagement
                     if (LoaderFactory != null)
                     {
                         loader = LoaderFactory(new AssetKey(path, LoaderTypeId));
-                        loader.OnReferenceCountToZero += _manager.OnLoaderRefCountToZero;
                         if (loader != null)
                         {
+                            loader.OnReferenceCountToZero += _manager.OnLoaderRefCountToZero;
                             Loaders[path] = loader;
                         }
                         else

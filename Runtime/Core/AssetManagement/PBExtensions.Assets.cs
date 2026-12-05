@@ -29,25 +29,25 @@ namespace PBBox
         /// <summary>
         /// 获取Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
-        public static AssetHandle2<TAsset> AcquireAsset<TAsset>(this IAssetManager manager, string key, int loadType) where TAsset : class
+        public static AssetHandle<TAsset> AcquireAsset<TAsset>(this IAssetManager manager, string key, int loadType) where TAsset : class
             => manager.AcquireAsset<TAsset>(new AssetKey(key, loadType));
 
         /// <summary>
         /// 获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
-        public static AssetHandle2<IList<TAsset>> AcquireAssets<TAsset>(this IAssetManager manager, string key, int loadType) where TAsset : class
+        public static AssetHandle<IList<TAsset>> AcquireAssets<TAsset>(this IAssetManager manager, string key, int loadType) where TAsset : class
             => manager.AcquireAssetList<TAsset>(new AssetKey(key, loadType));
 
         /// <summary>
         /// 异步获取Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
-        public static AssetHandle2<TAsset> AcquireAssetAsync<TAsset>(this IAssetManager manager, string key, int loadType, Action<TAsset> callBack = null) where TAsset : class
+        public static AssetHandle<TAsset> AcquireAssetAsync<TAsset>(this IAssetManager manager, string key, int loadType, Action<TAsset> callBack = null) where TAsset : class
             => manager.AcquireAssetAsync<TAsset>(new AssetKey(key, loadType), callBack);
 
         /// <summary>
         /// 异步获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
-        public static AssetHandle2<IList<TAsset>> AcquireAssetsAsync<TAsset>(this IAssetManager manager, string key, int loadType, Action<IList<TAsset>> callBack = null, Action<TAsset> onLoadOne = null) where TAsset : class
+        public static AssetHandle<IList<TAsset>> AcquireAssetsAsync<TAsset>(this IAssetManager manager, string key, int loadType, Action<IList<TAsset>> callBack = null, Action<TAsset> onLoadOne = null) where TAsset : class
             => manager.AcquireAssetListAsync<TAsset>(new AssetKey(key, loadType), callBack, onLoadOne);
 
         /// <summary>
@@ -83,25 +83,25 @@ namespace PBBox
         /// <summary>
         /// 获取Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
-        public static AssetHandle2<TAsset> AcquireAsset<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default) where TAsset : class
+        public static AssetHandle<TAsset> AcquireAsset<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default) where TAsset : class
             => manager.AcquireAsset<TAsset>(new AssetKey(key, loadType));
 
         /// <summary>
         /// 获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
-        public static AssetHandle2<IList<TAsset>> AcquireAssetList<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default) where TAsset : class
+        public static AssetHandle<IList<TAsset>> AcquireAssetList<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default) where TAsset : class
             => manager.AcquireAssetList<TAsset>(new AssetKey(key, loadType));
 
         /// <summary>
         /// 异步获取Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
-        public static AssetHandle2<TAsset> AcquireAssetAsync<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default, Action<TAsset> callBack = null) where TAsset : class
+        public static AssetHandle<TAsset> AcquireAssetAsync<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default, Action<TAsset> callBack = null) where TAsset : class
             => manager.AcquireAssetAsync<TAsset>(new AssetKey(key, loadType), callBack);
 
         /// <summary>
         /// 异步获取key下的多个Asset并增加引用次数，如果未加载则先加载再返回
         /// </summary>
-        public static AssetHandle2<IList<TAsset>> AcquireAssetListAsync<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
+        public static AssetHandle<IList<TAsset>> AcquireAssetListAsync<TAsset>(this IAssetManager manager, string key, AssetLoadType loadType = AssetLoadType.Default, Action<IList<TAsset>> onFinish = null, Action<TAsset> onLoadOne = null) where TAsset : class
             => manager.AcquireAssetListAsync<TAsset>(new AssetKey(key, loadType), onFinish, onLoadOne);
 
         /// <summary>
