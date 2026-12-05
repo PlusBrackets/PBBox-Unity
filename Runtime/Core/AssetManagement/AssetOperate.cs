@@ -19,6 +19,7 @@ namespace PBBox.Core.AssetManagement
         int Version { get; }
         int ReferenceCount { get; }
         double LastReleaseTime { get; }
+        bool IsAssetValid { get; }
         /// <summary>
         /// 引用计数减少到0时触发
         /// </summary>
@@ -81,6 +82,22 @@ namespace PBBox.Core.AssetManagement
                     }
                 }
                 return _taskSourceObject.Task;
+            }
+        }
+
+        public bool IsAssetValid
+        {
+            get
+            {
+                if (!IsDone)
+                {
+                    return false;
+                }
+#if UNITY_5_3_OR_NEWER
+                return Asset.SafeNullUnityObject() != null;
+#else
+                return Asset != null;
+#endif
             }
         }
 

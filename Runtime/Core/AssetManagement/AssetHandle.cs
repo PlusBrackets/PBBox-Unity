@@ -36,7 +36,7 @@ namespace PBBox.Core.AssetManagement
         /// <summary>
         /// 是否有效且存在资源实例
         /// </summary>
-        public bool IsAssetValid => IsValid && _op.Asset != null;
+        public bool IsAssetValid => IsValid && _op.IsAssetValid;
 
         public event Action<T> OnLoadCompleteOnce { add => Operate.OnLoadCompleteOnce += value; remove => Operate.OnLoadCompleteOnce -= value; }
         public event Action<object> OnLoadCompleteOnceObject { add => Operate.OnLoadCompleteOnceObject += value; remove => Operate.OnLoadCompleteOnceObject -= value; }

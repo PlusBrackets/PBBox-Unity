@@ -19,6 +19,7 @@ using Sirenix.OdinInspector;
 
 namespace PBBox.UI
 {
+    //! IAssetManager加载失败时可能无法release，需重构使用方式
     /// <summary>
     /// TODO
     /// 异步显示addressable里的图片
