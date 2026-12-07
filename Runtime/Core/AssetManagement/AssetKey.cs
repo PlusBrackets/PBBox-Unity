@@ -3,11 +3,12 @@
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 
 namespace PBBox.Core.AssetManagement
 {
+    /// <summary>
+    /// 资源的加载路径和方式
+    /// </summary>
     [System.Serializable]
     public partial struct AssetKey: System.IEquatable<AssetKey>
     {

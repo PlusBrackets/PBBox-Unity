@@ -42,10 +42,12 @@ namespace PBBox
         {
             public string Tag { get; private set; }
             public string Logger { get; private set; }
+            public string MessageRaw { get; private set; }
 
             public FetalErrorException(string message, string tag = null, string loggerName = null)
             : base(DecoException(message, tag, loggerName))
             {
+                MessageRaw = message;
                 Tag = tag;
                 Logger = loggerName;
             }
@@ -53,6 +55,7 @@ namespace PBBox
             public FetalErrorException(string message, Exception innerException, string tag = null, string loggerName = null)
             : base(DecoException(message, tag, loggerName), innerException)
             {
+                MessageRaw = message;
                 Tag = tag;
                 Logger = loggerName;
             }

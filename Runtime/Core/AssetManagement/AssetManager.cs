@@ -128,6 +128,7 @@ namespace PBBox.Core.AssetManagement
                 handle = new AssetHandle<TAsset>(ex);
                 Log.Error($"Failed to acquire asset asynchronously for key '{key}': {ex.Message}", nameof(IAssetManager), Log.PBBoxLoggerName);
             }
+            // 失败的情况下也调用 onCompleted
             try
             {
                 onCompleted?.Invoke(handle);
@@ -151,14 +152,8 @@ namespace PBBox.Core.AssetManagement
                     handle = new AssetHandle<IList<TAsset>>(operate);
                     if (operate.IsDone)
                     {
-                        try
-                        {
-                            onCompleted?.Invoke(handle);
-                        }
-                        catch (Exception ex)
-                        {
-                            Log.Error($"Error invoking onFinish for key '{key}': {ex.Message}", nameof(IAssetManager), Log.PBBoxLoggerName);
-                        }
+                        // 如果已经完成，立即调用 onCompleted
+                        InvokeonCompletedSafe(handle, onCompleted, key);
                     }
                     else if (onCompleted != null)
                     {
@@ -178,15 +173,21 @@ namespace PBBox.Core.AssetManagement
                 handle = new AssetHandle<IList<TAsset>>(ex);
                 Log.Error($"Failed to acquire asset list asynchronously for key '{key}': {ex.Message}", nameof(IAssetManager), Log.PBBoxLoggerName);
             }
+            // 失败的情况下也调用 onCompleted
+            InvokeonCompletedSafe(handle, onCompleted, key);
+            return handle;
+        }
+
+        private void InvokeonCompletedSafe<T>(AssetHandle<T> handle, Action<AssetHandle<T>> onCompleted, AssetKey key) where T : class
+        {
             try
             {
                 onCompleted?.Invoke(handle);
             }
             catch (Exception ex)
             {
-                Log.Error($"Error invoking onFinish for key '{key}': {ex.Message}", nameof(IAssetManager), Log.PBBoxLoggerName);
+                Log.Error($"Error invoking onCompleted for key '{key}': {ex.Message}", nameof(IAssetManager), Log.PBBoxLoggerName);
             }
-            return handle;
         }
 
         public bool ReleaseAsset<T>(AssetKey key, T asset) where T : class
@@ -200,13 +201,17 @@ namespace PBBox.Core.AssetManagement
             return loader.ReleaseAsset(asset);
         }
 
-        public bool ReleaseAsset<T>(AssetHandle<T> handle) where T : class
+        public bool ReleaseAsset<T>(ref AssetHandle<T> handle) where T : class
         {
-            if (!handle.IsValid)
+            if (!handle.Release())
             {
                 return false;
             }
-            var key = handle.Key;
+            return true;
+        }
+
+        public bool ReleaseAsset(ref AssetHandle handle)
+        {
             if (!handle.Release())
             {
                 return false;

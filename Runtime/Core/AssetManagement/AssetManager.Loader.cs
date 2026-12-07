@@ -63,6 +63,10 @@ namespace PBBox.Core.AssetManagement
 
         private IAssetLoader GetLoader(AssetKey key)
         {
+            if (!key.IsValid)
+            {
+                throw new ArgumentException($"Invalid asset key: {key}", nameof(key));
+            }
             var container = GetContainer(key.LoadTypeId);
             if (container == null)
             {

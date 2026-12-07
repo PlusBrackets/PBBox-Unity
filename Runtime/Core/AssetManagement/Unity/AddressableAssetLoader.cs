@@ -15,7 +15,7 @@ namespace PBBox.Core.AssetManagement.Unity
     [AssetLoaderAssign(AssetLoadType.Addressable, -1)]
     public class AddressableAssetLoader : AssetLoaderBase
     {
-        private AsyncOperationHandle m_Handler;
+        private AsyncOperationHandle _handler;
         protected override string LogTag => "AddressableLoader";
         
         public AddressableAssetLoader(AssetKey key) : base(key)
@@ -29,13 +29,13 @@ namespace PBBox.Core.AssetManagement.Unity
 
         private bool IsHandleNotValidAndFailedReset()
         {
-            if (!m_Handler.IsValid())
+            if (!_handler.IsValid())
             {
                 return true;
             }
-            if (m_Handler.Status == AsyncOperationStatus.Failed)
+            if (_handler.Status == AsyncOperationStatus.Failed)
             {
-                TryReleaseHandle(m_Handler);
+                TryReleaseHandle(_handler);
                 return true;
             }
             return false;
@@ -45,9 +45,9 @@ namespace PBBox.Core.AssetManagement.Unity
         {
             if (IsHandleNotValidAndFailedReset())
             {
-                m_Handler = Addressables.LoadAssetAsync<TAsset>(Key.Path);
+                _handler = Addressables.LoadAssetAsync<TAsset>(Key.Path);
             }
-            return GetSyncResult<TAsset>(m_Handler);
+            return GetSyncResult<TAsset>(_handler);
         }
 
 
@@ -55,9 +55,9 @@ namespace PBBox.Core.AssetManagement.Unity
         {
             if (IsHandleNotValidAndFailedReset())
             {
-                m_Handler = Addressables.LoadAssetsAsync<TAsset>(Key.Path, null);
+                _handler = Addressables.LoadAssetsAsync<TAsset>(Key.Path, null);
             }
-            return GetSyncResult<IList<TAsset>>(m_Handler);
+            return GetSyncResult<IList<TAsset>>(_handler);
         }
 
         private TResult GetSyncResult<TResult>(AsyncOperationHandle handle) where TResult : class
@@ -91,14 +91,14 @@ namespace PBBox.Core.AssetManagement.Unity
         {
             if (IsHandleNotValidAndFailedReset())
             {
-                m_Handler = Addressables.LoadAssetAsync<TAsset>(Key.Path);
+                _handler = Addressables.LoadAssetAsync<TAsset>(Key.Path);
             }
-            if (m_Handler.IsDone)
+            if (_handler.IsDone)
             {
-                GetAsyncResult<TAsset>(m_Handler, onFinish);
+                GetAsyncResult<TAsset>(_handler, onFinish);
                 return;
             }
-            m_Handler.Completed += handle => GetAsyncResult<TAsset>(handle, onFinish);
+            _handler.Completed += handle => GetAsyncResult<TAsset>(handle, onFinish);
         }
 
 
@@ -106,14 +106,14 @@ namespace PBBox.Core.AssetManagement.Unity
         {
             if (IsHandleNotValidAndFailedReset())
             {
-                m_Handler = Addressables.LoadAssetsAsync<TAsset>(Key.Path, onLoadOne);
+                _handler = Addressables.LoadAssetsAsync<TAsset>(Key.Path, onLoadOne);
             }
-            if (m_Handler.IsDone)
+            if (_handler.IsDone)
             {
-                GetAsyncResult<IList<TAsset>>(m_Handler, onFinish);
+                GetAsyncResult<IList<TAsset>>(_handler, onFinish);
                 return;
             }
-            m_Handler.Completed += handle => GetAsyncResult<IList<TAsset>>(handle, onFinish);
+            _handler.Completed += handle => GetAsyncResult<IList<TAsset>>(handle, onFinish);
         }
 
         private void GetAsyncResult<T>(AsyncOperationHandle handle, Action<T, Exception> onFinish) where T : class
@@ -141,16 +141,16 @@ namespace PBBox.Core.AssetManagement.Unity
         
         private void TryReleaseHandle(AsyncOperationHandle handle)
         {
-            if (m_Handler.IsValid() && m_Handler.Equals(handle))
+            if (_handler.IsValid() && _handler.Equals(handle))
             {
-                m_Handler = default;
+                _handler = default;
                 handle.Release();
             }
         }
 
         protected override bool UnloadAsset()
         {
-            TryReleaseHandle(m_Handler);
+            TryReleaseHandle(_handler);
             return true;
         }
 

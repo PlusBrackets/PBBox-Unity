@@ -2,6 +2,7 @@
 // Copyright (c) 2016-2026 PlusBrackets
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
+using System;
 using System.Collections.Generic;
 using PBBox.Core.Events;
 using PBBox.Core.Timing;

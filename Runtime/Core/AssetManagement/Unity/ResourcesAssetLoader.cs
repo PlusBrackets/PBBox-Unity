@@ -73,13 +73,7 @@ namespace PBBox.Core.AssetManagement.Unity
             Log.Warning("Resources API does not support async loading for multiple assets.", LogTag, Log.PBBoxLoggerName);
             var array = Resources.LoadAll(Key.Path, typeof(TAsset));
             var result = ConvertToList<TAsset>(array);
-            if (onLoadOne != null)
-            {
-                foreach (var asset in result)
-                {
-                    onLoadOne.Invoke(asset);
-                }
-            }
+            InvokeListLoadOne(result, onLoadOne);
             if (result == null)
             {
                 onFinish?.Invoke(null, new System.Exception("Resource not found."));

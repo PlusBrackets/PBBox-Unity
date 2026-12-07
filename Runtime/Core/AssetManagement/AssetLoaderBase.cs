@@ -173,13 +173,14 @@ namespace PBBox.Core.AssetManagement
             return op;
         }
 
-        // onLoadOne 仅首次加载前传入有效
         public IAssetOperate<IList<TAsset>> AcquireAssetListAsync<TAsset>(Action<TAsset> onLoadOne = null) where TAsset : class
         {
             var op = GetOrCreateValidOperate<IList<TAsset>>();
             op.IncrementReferenceCount();
             if (op.IsDone)
             {
+                // 如果已完成且成功，调用onLoadOne
+                InvokeListLoadOne(op.Asset, onLoadOne);
                 return op;
             }
             if (op.Status != AssetOperateStatus.Loading)
@@ -189,13 +190,40 @@ namespace PBBox.Core.AssetManagement
                 {
                     LoadAssetListAsync<TAsset>((asset, ex) => op.TrySetLoadComplete(asset, asset == null ? ex ?? new Exception("Failed to load asset list.") : ex), onLoadOne);
                 }
-                catch(Exception ex)
+                catch (Exception ex)
                 {
                     op.TrySetLoadComplete(null, ex);
                     throw;
                 }
             }
+            else if (onLoadOne != null)
+            {
+                //若还在加载，则在加载完成后调用onLoadOne
+                op.OnLoadCompleted += handle =>
+                {
+                    InvokeListLoadOne(handle.Asset, onLoadOne);
+                };
+            }
+            //正在加载
             return op;
+        }
+
+        protected void InvokeListLoadOne<TAsset>(IList<TAsset> list, Action<TAsset> onLoadOne) where TAsset : class
+        {
+            if (list != null && onLoadOne != null)
+            {
+                foreach (var item in list)
+                {
+                    try
+                    {
+                        onLoadOne(item);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error($"Error occurred while invoking onLoadOne: {ex}", nameof(IAssetManager), Log.PBBoxLoggerName);
+                    }
+                }
+            }
         }
 
         public bool TryUnloadAsset()

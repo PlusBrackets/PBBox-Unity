@@ -55,11 +55,15 @@ namespace PBBox.Core.AssetManagement
         /// 释放资源对象的引用计数，如果引用计数为0，则根据卸载策略进行资源卸载
         /// </summary>
         bool ReleaseAsset<TAsset>(AssetKey key, TAsset asset) where TAsset : class;
-        
+
         /// <summary>
         /// 释放资源的引用计数，如果引用计数为0，则根据卸载策略进行资源卸载
         /// </summary>
-        bool ReleaseAsset<T>(AssetHandle<T> handle) where T : class;
+        bool ReleaseAsset<T>(ref AssetHandle<T> handle) where T : class;
+        /// <summary>
+        /// 释放资源的引用计数，如果引用计数为0，则根据卸载策略进行资源卸载
+        /// </summary>
+        bool ReleaseAsset(ref AssetHandle handle);
 
         /// <summary>
         /// 设置所有加载类型的卸载策略

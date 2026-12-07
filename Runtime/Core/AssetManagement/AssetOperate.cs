@@ -4,7 +4,9 @@
  --------------------------------------------------------*/
 
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
+using PBBox.Core.Pooling;
 using PBBox.Core.Timing;
 
 namespace PBBox.Core.AssetManagement
@@ -55,14 +57,6 @@ namespace PBBox.Core.AssetManagement
         Failed
     }
 
-    public sealed class AssetOperateErr
-    {
-        public static readonly Exception UnknownError = new Exception("Unknown error");
-        public static readonly Exception OperateDisposedWhileLoading = new Exception("Operate disposed while loading");
-        public Exception Exception { get; set; }
-    }
-
-
     public partial class AssetOperate<TAsset> : IAssetOperate<TAsset>, IAssetOperate where TAsset : class
     {
         private TaskCompletionSource<TAsset> _taskSource;
@@ -85,13 +79,9 @@ namespace PBBox.Core.AssetManagement
                 if (_taskSource == null)
                 {
                     _taskSource = new TaskCompletionSource<TAsset>(TaskCreationOptions.RunContinuationsAsynchronously);
-                    if (Status == AssetOperateStatus.Success)
+                    if (IsDone)
                     {
                         _taskSource.SetResult(Asset);
-                    }
-                    else if (Status == AssetOperateStatus.Failed)
-                    {
-                        _taskSource.SetException(Exception ?? new Exception("Unknown error"));
                     }
                 }
                 return _taskSource.Task;
@@ -104,13 +94,9 @@ namespace PBBox.Core.AssetManagement
                 if (_taskSourceObject == null)
                 {
                     _taskSourceObject = new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);
-                    if (Status == AssetOperateStatus.Success)
+                    if (IsDone)
                     {
                         _taskSourceObject.SetResult(Asset);
-                    }
-                    else if (Status == AssetOperateStatus.Failed)
-                    {
-                        _taskSourceObject.SetException(Exception ?? new Exception("Unknown error"));
                     }
                 }
                 return _taskSourceObject.Task;
@@ -141,7 +127,6 @@ namespace PBBox.Core.AssetManagement
         public event Action<AssetHandle<TAsset>> OnLoadCompleted;
         public event Action<object> OnLoadCompletedObject;
 
-
         public AssetOperate(AssetKey key)
         {
             _key = key;
@@ -166,7 +151,6 @@ namespace PBBox.Core.AssetManagement
             return true;
         }
 
-
         public bool TrySetLoadComplete(TAsset asset, Exception exception)
         {
             if (Status != AssetOperateStatus.Loading)
@@ -176,16 +160,8 @@ namespace PBBox.Core.AssetManagement
             Status = exception != null ? AssetOperateStatus.Failed : AssetOperateStatus.Success;
             Asset = asset;
             Exception = exception;
-            if (exception != null)
-            {
-                _taskSource?.TrySetException(exception);
-                _taskSourceObject?.TrySetException(exception);
-            }
-            else
-            {
-                _taskSource?.TrySetResult(asset);
-                _taskSourceObject?.TrySetResult(asset);
-            }
+            _taskSource?.TrySetResult(asset);
+            _taskSourceObject?.TrySetResult(asset);
             InvokeLoadCompleteOnce(asset);
             if (Status == AssetOperateStatus.Failed)
             {
@@ -207,7 +183,7 @@ namespace PBBox.Core.AssetManagement
             }
             catch (Exception ex)
             {
-                Log.Error($"Error invoking load complete once: {ex}", nameof(AssetOperate<TAsset>), Log.PBBoxLoggerName);
+                Log.Error($"Error invoking load OnCompleted: {ex}", nameof(AssetOperate<TAsset>), Log.PBBoxLoggerName);
             }
         }
 
