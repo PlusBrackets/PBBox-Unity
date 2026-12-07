@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using PBBox.Core.Timing;
 
 namespace PBBox.Core.Pooling
@@ -41,7 +43,7 @@ namespace PBBox.Core.Pooling
         /// </summary>
         void OnReturnToPool();
     }
-    
+
     /// <summary>
     /// 对象池接口，定义了对象池的基本操作
     /// </summary>
@@ -51,18 +53,28 @@ namespace PBBox.Core.Pooling
         /// <summary>
         /// 从对象池中获取一个对象，若对象池为空则会创建一个新对象
         /// </summary>
-        /// <returns></returns>
         T Rent();
         /// <summary>
         /// 将对象归还到对象池中
         /// </summary>
-        /// <param name="obj"></param>
         bool Return(T obj);
+    }
+
+    /// <summary>
+    /// 异步对象池接口，定义了对象池的异步操作
+    /// </summary>
+    /// <typeparam name="T"></typeparam>
+    public interface IObjectPoolAsync<T> : IObjectPool where T : class
+    {
         /// <summary>
-        /// 预创建指定数量的对象
+        /// 预创建指定数量的对象，中途可通过取消令牌取消操作，返回实际创建数量
         /// </summary>
-        /// <param name="count"></param>
-        void PreCreate(int count, Action<T> onPreCreate = null);
+        Task<int> PreCreateAsync(int count, CancellationToken cancellationToken);
+        /// <summary>
+        /// 获取对象，若对象池为空则会异步创建一个新对象，创建成功但被取消时，创建的对象会返回池中
+        /// </summary>
+        Task<T> RentAsync(CancellationToken cancellationToken);
+        bool Return(T obj);
     }
 
     /// <summary>
@@ -79,7 +91,7 @@ namespace PBBox.Core.Pooling
         /// 预创建指定数量的对象
         /// </summary>
         /// <param name="count"></param>
-        void PreCreate(int count);
+        int PreCreate(int count);
         /// <summary>
         /// 将对象归还到对象池中
         /// </summary>
@@ -91,6 +103,7 @@ namespace PBBox.Core.Pooling
         void Clear();
     }
 
+    
     /// <summary>
     /// 支持空闲对象过期的对象池
     /// </summary>

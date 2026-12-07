@@ -22,6 +22,7 @@ namespace PBBox.Core.Pooling
         private readonly Func<T> _createFunc;
         private readonly Action<T> _onRent;
         private readonly Action<T> _onReturn;
+        private readonly Action<T> _onCreate;
         private readonly Action<T> _onDestroy;
 
         private Entry _cachedItem;
@@ -78,9 +79,9 @@ namespace PBBox.Core.Pooling
             _expriedMaxDestroyCount = poolParams.ExpriedMaxDestroyCount;
             _expriedMaxDestroyRatio = poolParams.ExpriedMaxDestroyRatio > 0f ? poolParams.ExpriedMaxDestroyRatio : null;
             _clock = Clocks.GetClock(poolParams.ClockType);
-            if (poolParams.AutoClearExpried)
+            if (poolParams.IsAutoClearExpried)
             {
-                SetAutoClearExpried(poolParams.AutoClearExpried);
+                SetAutoClearExpried(poolParams.IsAutoClearExpried);
             }
         }
 
@@ -128,7 +129,7 @@ namespace PBBox.Core.Pooling
         {
             SetTimeoutParam(poolParams.IdleTimeoutSec, Clocks.GetClock(poolParams.ClockType));
             SetExpriedMaxDestroyCount(poolParams.ExpriedMaxDestroyRatio, poolParams.ExpriedMaxDestroyCount);
-            SetAutoClearExpried(poolParams.AutoClearExpried);
+            SetAutoClearExpried(poolParams.IsAutoClearExpried);
             return this;
         }
         
@@ -160,26 +161,26 @@ namespace PBBox.Core.Pooling
         /// </summary>
         /// <param name="count"></param>
         /// <returns></returns>
-        public void PreCreate(int count, Action<T> onPreCreate = null)
+        public int PreCreate(int count)
         {
+            int createdCount = 0;
             if (count > 0)
             {
                 if (!_cachedItem.IsValid)
                 {
                     _cachedItem = new(CreateNewObj(), _clock.Now);
-                    onPreCreate?.Invoke(_cachedItem.Item);
                     count--;
+                    createdCount++;
                 }
                 for (int i = 0; i < count && _pool.Count < _listMaxSize; i++)
                 {
                     var entry = new Entry(CreateNewObj(), _clock.Now);
-                    onPreCreate?.Invoke(entry.Item);
                     _pool.Add(entry);
+                    createdCount++;
                 }
             }
+            return createdCount;
         }
-        
-        void IObjectPool.PreCreate(int count) => PreCreate(count, null);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public T Rent()
@@ -216,6 +217,13 @@ namespace PBBox.Core.Pooling
                 handler.OnReturnToPool();
             }
             _onReturn?.Invoke(obj);
+            ReturnInternal(obj);
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void ReturnInternal(T obj)
+        {
             if (!_cachedItem.IsValid)
             {
                 _cachedItem = new Entry(obj, _clock.Now + _idleTimeout * 0.3);
@@ -231,7 +239,6 @@ namespace PBBox.Core.Pooling
                 Log.Warning($"Object pool reached max size of {_listMaxSize + 1}. Object will not be added to the pool<{typeof(T).Name}>.", nameof(ObjectPool<T>), Log.PBBoxLoggerName);
 #endif
             }
-            return true;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

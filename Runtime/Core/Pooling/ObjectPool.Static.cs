@@ -16,9 +16,6 @@ namespace PBBox.Core.Pooling
     /// <summary>
     /// 对象池辅助类，提供对象池的自动修剪和工厂方法。
     /// </summary>
-#if UNITY_5_3_OR_NEWER
-    [AutoStaticsCleanup]
-#endif
     public static partial class ObjectPool
     {
         private static IndexedList<ITimeoutCleanupPool> _autoTrimPools = new IndexedList<ITimeoutCleanupPool>(keepOrderly: false);
@@ -160,11 +157,12 @@ namespace PBBox.Core.Pooling
         public static ObjectPool<T> CreateGeneric<T>(Action<T> onRent = null, Action<T> onReturn = null, int initialCapacity = 10, int maxSize = 10000) where T : class, new()
         {
             return new ObjectPool<T>(
-                () => new T(),
-                 onRent,
-                 onReturn,
-                 obj => (obj as IDisposable)?.Dispose(),
-                 initialCapacity, maxSize);
+                createFunc: () => new T(),
+                onRent: onRent,
+                onReturn: onReturn,
+                onDestroy: obj => (obj as IDisposable)?.Dispose(),
+                initialCapacity,
+                maxSize);
         }
 
         /// <summary>
@@ -173,10 +171,10 @@ namespace PBBox.Core.Pooling
         public static ObjectPool<T> CreateCollection<T, TItem>(Action<T> onRent = null, Action<T> onReturn = null, int initialCapacity = 10, int maxSize = 10000) where T : class, ICollection<TItem>, new()
         {
             return new ObjectPool<T>(
-                () => new T(),
-                onRent,
-                onReturn,
-                obj => obj.Clear(),
+                createFunc: () => new T(),
+                onRent: onRent,
+                onReturn: onReturn,
+                onDestroy: obj => obj.Clear(),
                 initialCapacity, maxSize);
         }
 

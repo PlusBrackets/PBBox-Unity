@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using PBBox.Core.AssetManagement;
 using PBBox.Core.Timing;
@@ -19,21 +20,22 @@ namespace PBBox.Core.Pooling.Unity
     /// <para>支持单个IPoolHolder组件绑定到对象池</para>
     /// </summary>
     /// <typeparam name="T"></typeparam>
-    public sealed partial class GameObjectPool<T> : IObjectPool<T>, IObjectPool, ITimeoutCleanupPool, IDisposable where T : Component
+    public sealed partial class GameObjectPool<T> : IObjectPool<T>, IObjectPoolAsync<T>, IObjectPool, ITimeoutCleanupPool, IDisposable where T : Component
     {
         #region Fields
         private ObjectPool<PoolEntry> _pool;
         private Dictionary<GameObject, PoolEntry> _activeItems = new Dictionary<GameObject, PoolEntry>(ReferenceComparer<GameObject>.Instance);
         private GameObject _prefab;
         private readonly AssetRef<GameObject> _prefabHandle;
-        private readonly bool _isGoActiveOnRent;
-        private readonly bool _isGoUnactiveOnReturn;
-        private readonly bool _trackActiveItemDestroy;
+        private readonly bool _isActiveObjOnRent;
+        private readonly bool _isUnactiveObjOnReturn;
+        private readonly bool _isTrackActiveItemDestroy;
+        private Action<T> _onCreate;
 
         private bool _cacheHolder = true;
         private bool _cacheRents = true;
         private bool _cacheReturns = true;
-        private bool _destroyActiveItemsOnDispose = false;
+        private bool _IsDestroyActiveItemsOnPoolDispose = false;
         private Transform _idleRoot;
 
         public int Count => _pool.Count;
@@ -55,44 +57,50 @@ namespace PBBox.Core.Pooling.Unity
 
         #region Constructors
 
-        public GameObjectPool(GameObject prefab, bool isGoActiveOnRent = true, bool isGoUnactiveOnReturn = true, bool trackActiveItemDestroy = false, int initialCapacity = 10, int maxSize = 10000)
+        public GameObjectPool(GameObject prefab, Action<T> onCreate = null, bool isGoActiveOnRent = true, bool isGoUnactiveOnReturn = true, bool trackActiveItemDestroy = false, int initialCapacity = 10, int maxSize = 10000)
         {
             _prefab = prefab;
             _prefabHandle = null;
-            _isGoActiveOnRent = isGoActiveOnRent;
-            _isGoUnactiveOnReturn = isGoUnactiveOnReturn;
-            _trackActiveItemDestroy = trackActiveItemDestroy;
-            _pool = new ObjectPool<PoolEntry>(CreateEntry, null, null, DestoryEntry, initialCapacity, maxSize);
+            _onCreate = onCreate;
+            _isActiveObjOnRent = isGoActiveOnRent;
+            _isUnactiveObjOnReturn = isGoUnactiveOnReturn;
+            _isTrackActiveItemDestroy = trackActiveItemDestroy;
+            _pool = new ObjectPool<PoolEntry>(CreateEntryAsync, CreateEntry, null, null, DestoryEntry, initialCapacity, maxSize);
         }
 
-        public GameObjectPool(AssetKey assetKey, bool isGoActiveOnRent = true, bool isGoUnactiveOnReturn = true, bool trackActiveItemDestroy = false, int initialCapacity = 10, int maxSize = 10000)
+        public GameObjectPool(AssetKey assetKey, Action<T> onCreate = null, bool isGoActiveOnRent = true, bool isGoUnactiveOnReturn = true, bool trackActiveItemDestroy = false, int initialCapacity = 10, int maxSize = 10000)
         {
             _prefab = null;
             _prefabHandle = new AssetRef<GameObject>(assetKey);
-            _isGoActiveOnRent = isGoActiveOnRent;
-            _isGoUnactiveOnReturn = isGoUnactiveOnReturn;
-            _trackActiveItemDestroy = trackActiveItemDestroy;
-            _pool = new ObjectPool<PoolEntry>(CreateEntry, null, null, DestoryEntry, initialCapacity, maxSize);
+            _onCreate = onCreate;
+            _isActiveObjOnRent = isGoActiveOnRent;
+            _isUnactiveObjOnReturn = isGoUnactiveOnReturn;
+            _isTrackActiveItemDestroy = trackActiveItemDestroy;
+            _pool = new ObjectPool<PoolEntry>(CreateEntryAsync, CreateEntry, null, null, DestoryEntry, initialCapacity, maxSize);
         }
 
-        public GameObjectPool(GameObject prefab, GameObjectPoolParams poolParams)
+        public GameObjectPool(GameObject prefab, GameObjectPoolParams poolParams, Action<T> onCreate = null)
         {
             _prefab = prefab;
             _prefabHandle = null;
-            _isGoActiveOnRent = poolParams.IsGoActiveOnRent;
-            _isGoUnactiveOnReturn = poolParams.IsGoUnactiveOnReturn;
-            _trackActiveItemDestroy = poolParams.TrackActiveItemDestroy;
-            _pool = new ObjectPool<PoolEntry>(CreateEntry, poolParams.InternalParams, null, null, DestoryEntry);
+            _onCreate = onCreate;
+            _isActiveObjOnRent = poolParams.IsActiveObjOnRent;
+            _isUnactiveObjOnReturn = poolParams.IsUnactiveObjOnReturn;
+            _isTrackActiveItemDestroy = poolParams.IsTrackActiveItemDestroy;
+            _IsDestroyActiveItemsOnPoolDispose = poolParams.IsDestroyActiveItemsOnPoolDispose;
+            _pool = new ObjectPool<PoolEntry>(CreateEntryAsync, CreateEntry, poolParams.InternalParams, null, null, DestoryEntry);
         }
 
-        public GameObjectPool(AssetKey assetKey, GameObjectPoolParams poolParams)
+        public GameObjectPool(AssetKey assetKey, GameObjectPoolParams poolParams, Action<T> onCreate = null)
         {
             _prefab = null;
             _prefabHandle = new AssetRef<GameObject>(assetKey);
-            _isGoActiveOnRent = poolParams.IsGoActiveOnRent;
-            _isGoUnactiveOnReturn = poolParams.IsGoUnactiveOnReturn;
-            _trackActiveItemDestroy = poolParams.TrackActiveItemDestroy;
-            _pool = new ObjectPool<PoolEntry>(CreateEntry, poolParams.InternalParams, null, null, DestoryEntry);
+            _onCreate = onCreate;
+            _isActiveObjOnRent = poolParams.IsActiveObjOnRent;
+            _isUnactiveObjOnReturn = poolParams.IsUnactiveObjOnReturn;
+            _isTrackActiveItemDestroy = poolParams.IsTrackActiveItemDestroy;
+            _IsDestroyActiveItemsOnPoolDispose = poolParams.IsDestroyActiveItemsOnPoolDispose;
+            _pool = new ObjectPool<PoolEntry>(CreateEntryAsync, CreateEntry, poolParams.InternalParams, null, null, DestoryEntry);
         }
 
         /// <summary>
@@ -137,7 +145,7 @@ namespace PBBox.Core.Pooling.Unity
         /// </summary>
         public GameObjectPool<T> SetDestroyActiveItemsOnDispose(bool destroy)
         {
-            _destroyActiveItemsOnDispose = destroy;
+            _IsDestroyActiveItemsOnPoolDispose = destroy;
             return this;
         }
         
@@ -175,13 +183,16 @@ namespace PBBox.Core.Pooling.Unity
             return this;
         }
 
-        public void PreCreate(int count, Action<T> onPreCreate = null)
+        public int PreCreate(int count)
         {
-            _pool.PreCreate(count, (entry) =>
-            {
-                onPreCreate?.Invoke(entry.Comp);
-            });
+            return _pool.PreCreate(count);
         }
+
+        public Task<int> PreCreateAsync(int count, CancellationToken cancellationToken)
+        {
+            return _pool.PreCreateAsync(count, cancellationToken);
+        }
+
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public T Rent()
@@ -212,7 +223,59 @@ namespace PBBox.Core.Pooling.Unity
                 }
             }
             _activeItems.Add(entry.Go, entry);
-            if (_isGoActiveOnRent && entry.Go.activeSelf == false)
+            if (_isActiveObjOnRent && entry.Go.activeSelf == false)
+            {
+                entry.Go.SetActive(true);
+            }
+            return entry.Comp;
+        }
+
+        public async Task<T> RentAsync(CancellationToken cancellationToken)
+        {
+            var entry = await _pool.RentAsync(cancellationToken);
+            if (cancellationToken.IsCancellationRequested || entry == null)
+            {
+                //成功获取但已取消，归还对象到池中
+                if (entry?.Go != null)
+                {
+                    _pool.Return(entry);
+                }
+                return null;
+            }
+            if (entry.Go == null)
+            {
+                Log.Warning($"Rented entry has null GameObject, attempting to retry.", $"GameObjectPool<{typeof(T).Name}>", Log.PBBoxLoggerName);
+                int tryCount = _pool.Count + 1;
+                for (int i = 0; i < tryCount; i++)
+                {
+                    entry = await _pool.RentAsync(cancellationToken);
+                    if (cancellationToken.IsCancellationRequested || entry == null)
+                    {
+                        if (entry?.Go != null)
+                        {
+                            _pool.Return(entry);
+                        }
+                        return null;
+                    }
+                    if (entry.Go != null)
+                    {
+                        break;
+                    }
+                }
+                if (entry.Go == null)
+                {
+                    throw new InvalidOperationException("Failed to rent a valid GameObject after multiple attempts.");
+                }
+            }
+            if (entry.RentHandlers != null)
+            {
+                for (int i = 0; i < entry.RentHandlers.Length; i++)
+                {
+                    entry.RentHandlers[i].OnRentFromPool();
+                }
+            }
+            _activeItems.Add(entry.Go, entry);
+            if (_isActiveObjOnRent && entry.Go.activeSelf == false)
             {
                 entry.Go.SetActive(true);
             }
@@ -244,7 +307,7 @@ namespace PBBox.Core.Pooling.Unity
                     entry.ReturnHandlers[i].OnReturnToPool();
                 }
             }
-            if (_isGoUnactiveOnReturn && entry.Go.activeSelf)
+            if (_isUnactiveObjOnReturn && entry.Go.activeSelf)
             {
                 entry.Go.SetActive(false);
             }
@@ -254,6 +317,8 @@ namespace PBBox.Core.Pooling.Unity
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Return(T comp) => Return(comp, false);
+
+        bool IObjectPool.Return(object obj) => Return((T)obj);
 
         /// <summary>
         /// 停止对指定对象的活动状态跟踪，并将其从活动对象列表中移除
@@ -269,9 +334,6 @@ namespace PBBox.Core.Pooling.Unity
             entry.Dispose();
             return true;
         }
-
-        void IObjectPool.PreCreate(int count) => PreCreate(count, null);
-        bool IObjectPool.Return(object obj) => Return((T)obj);
 
         public void Clear()
         {
@@ -295,7 +357,7 @@ namespace PBBox.Core.Pooling.Unity
             IsDisposed = true;
             foreach (var kvp in _activeItems)
             {
-                if (_destroyActiveItemsOnDispose)
+                if (_IsDestroyActiveItemsOnPoolDispose)
                 {
                     DestoryEntry(kvp.Value);
                 }

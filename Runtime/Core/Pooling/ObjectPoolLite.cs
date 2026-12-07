@@ -95,12 +95,11 @@ namespace PBBox.Core.Pooling
             return removedCount;
         }
 
-        void IObjectPool.PreCreate(int count)
+        int IObjectPool.PreCreate(int count)
         {
             Log.Error($"ObjectPoolLite<{typeof(T).Name}> does not support pre-creating objects.", nameof(ObjectPoolLite<T>), Log.PBBoxLoggerName);
+            return 0;
         }
-
-        void IObjectPool<T>.PreCreate(int count, Action<T> onCreate) => ((IObjectPool)this).PreCreate(count);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public T Rent()

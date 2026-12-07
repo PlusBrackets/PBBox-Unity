@@ -2,6 +2,9 @@
 // Copyright (c) 2016-2026 PlusBrackets
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
+using System;
+using System.Threading.Tasks;
+
 namespace PBBox
 {
     public static partial class PBExtensions
@@ -25,6 +28,40 @@ namespace PBBox
                     hash = hash * 31 + c;
                 }
                 return hash;
+            }
+        }
+
+        public static void FireAndForget(this Task task) { }
+
+        public static void FireAndForget(this Task task, Action<Exception> onError)
+        {
+            if(task == null)
+            {
+                return;
+            }
+            var _ = ProcessTask(task, onError);
+        }
+
+        private static async Task ProcessTask(Task task, Action<Exception> onError)
+        {
+            try
+            {
+                await task.ConfigureAwait(true);
+            }
+            catch (OperationCanceledException)
+            {
+                // Task was canceled, do nothing
+            }
+            catch (Exception ex)
+            {
+                if (onError != null)
+                {
+                    onError.Invoke(ex);
+                }
+                else
+                {
+                    Log.Error(ex);
+                }
             }
         }
     }

@@ -21,7 +21,7 @@ namespace PBBox.Core.Pooling
             ClockType = Clocks.ClockType.Default,
             ExpriedMaxDestroyRatio = -1f,
             ExpriedMaxDestroyCount = int.MaxValue,
-            AutoClearExpried = false,
+            IsAutoClearExpried = false,
         };
 
         /// <summary>
@@ -78,6 +78,6 @@ namespace PBBox.Core.Pooling
 #if UNITY_5_3_OR_NEWER
         [Tooltip("是否自动清理超时对象")]
 #endif
-        public bool AutoClearExpried;
+        public bool IsAutoClearExpried;
     }
 }

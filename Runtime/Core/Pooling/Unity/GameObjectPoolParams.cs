@@ -15,17 +15,23 @@ namespace PBBox.Core.Pooling.Unity
     {
         public static readonly GameObjectPoolParams Default = new GameObjectPoolParams
         {
-            IsGoActiveOnRent = true,
-            IsGoUnactiveOnReturn = true,
-            TrackActiveItemDestroy = false,
-            DestroyActiveItemsOnDispose = false,
+            IsActiveObjOnRent = true,
+            IsUnactiveObjOnReturn = true,
+            IsTrackActiveItemDestroy = false,
+            IsDestroyActiveItemsOnPoolDispose = false,
             InternalParams = ObjectPoolParams.Default
         };
-
-        public bool IsGoActiveOnRent;
-        public bool IsGoUnactiveOnReturn;
-        public bool TrackActiveItemDestroy;
-        public bool DestroyActiveItemsOnDispose;
+        [Tooltip("是否在租用对象时激活GameObject")]
+        public bool IsActiveObjOnRent;
+        [Tooltip("是否在归还对象时将GameObject设为非激活状态")]
+        public bool IsUnactiveObjOnReturn;
+        /// <summary>
+        /// 是否跟踪活动项的销毁，若为true，则在活动中的GameObject被销毁时也会销毁对应的池项
+        /// </summary>
+        [Tooltip("是否跟踪活动项的销毁，若为true，则在活动中的GameObject被销毁时也会销毁对应的池项")]
+        public bool IsTrackActiveItemDestroy;
+        [Tooltip("是否在池释放时销毁所有活动的GameObject")]
+        public bool IsDestroyActiveItemsOnPoolDispose;
 
         public ObjectPoolParams InternalParams;
 

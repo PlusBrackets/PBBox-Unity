@@ -4,6 +4,8 @@
  --------------------------------------------------------*/
 #if UNITY_5_3_OR_NEWER
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using PBBox.Core.Events;
 using UnityEngine;
 
@@ -28,10 +30,50 @@ namespace PBBox.Core.Pooling.Unity
             }
             entry.CacheComps(ref _cacheHolder, ref _cacheRents, ref _cacheReturns);
             entry.PoolHolder?.BindPool(this, entry.Comp);
-            if (_trackActiveItemDestroy)
+            if (_isTrackActiveItemDestroy)
             {
                 entry.SubscribeOnDestroy(OnItemDestory);
             }
+            _onCreate?.Invoke(entry.Comp);
+            return entry;
+        }
+
+        private async Task<PoolEntry> CreateEntryAsync(CancellationToken cancellationToken)
+        {
+            var prefab = _prefab != null ? _prefab : _prefab = await _prefabHandle?.GetOrLoadAsync();
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return null;
+            }
+            if (prefab == null)
+            {
+                throw new InvalidOperationException("Prefab is null.");
+            }
+            var objs = await GameObject.InstantiateAsync(prefab, _idleRoot);
+            if (objs != null && objs.Length > 0)
+            {
+                var obj = objs[0];
+                return CreateEntryInternal(obj);
+            }
+            return null;
+        }
+
+        private PoolEntry CreateEntryInternal(GameObject obj)
+        {
+            obj.SetActive(false);
+            var entry = new PoolEntry(obj);
+            if (entry.Comp == null)
+            {
+                DestoryEntry(entry);
+                throw new InvalidOperationException("Can not find component of type T on the instantiated GameObject.");
+            }
+            entry.CacheComps(ref _cacheHolder, ref _cacheRents, ref _cacheReturns);
+            entry.PoolHolder?.BindPool(this, entry.Comp);
+            if (_isTrackActiveItemDestroy)
+            {
+                entry.SubscribeOnDestroy(OnItemDestory);
+            }
+            _onCreate?.Invoke(entry.Comp);
             return entry;
         }
         
