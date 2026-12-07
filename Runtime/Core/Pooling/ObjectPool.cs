@@ -22,7 +22,6 @@ namespace PBBox.Core.Pooling
         private readonly Func<T> _createFunc;
         private readonly Action<T> _onRent;
         private readonly Action<T> _onReturn;
-        private readonly Action<T> _onCreate;
         private readonly Action<T> _onDestroy;
 
         private Entry _cachedItem;
@@ -36,7 +35,7 @@ namespace PBBox.Core.Pooling
         public float IdleTimeout => _idleTimeout;
         public int ClearExpiredMaxDestroyCount
         {
-            get => (int)(_expriedMaxDestroyRatio.HasValue ? _expriedMaxDestroyRatio.Value * _pool.Count : _expriedMaxDestroyCount);
+            get => (int)(_expriedMaxDestroyRatio.HasValue ? Math.Min(_expriedMaxDestroyRatio.Value * _pool.Count, _expriedMaxDestroyCount) : _expriedMaxDestroyCount);
         }
         public int Count => _pool.Count + (_cachedItem.IsValid ? 1 : 0);
 
@@ -61,9 +60,10 @@ namespace PBBox.Core.Pooling
             _listMaxSize = maxSize - 1;
 
             _idleTimeout = 600f;
+            _clock = Clocks.StopwatchCached;
+
             _expriedMaxDestroyCount = int.MaxValue;
             _expriedMaxDestroyRatio = null;
-            _clock = Clocks.StopwatchCached;
         }
 
         public ObjectPool(Func<T> createFunc, ObjectPoolParams poolParams, Action<T> onRent = null, Action<T> onReturn = null, Action<T> onDestroy = null)
@@ -76,9 +76,11 @@ namespace PBBox.Core.Pooling
             _listMaxSize = poolParams.MaxSize - 1;
 
             _idleTimeout = poolParams.IdleTimeoutSec;
+            _clock = Clocks.GetClock(poolParams.ClockType);
+
             _expriedMaxDestroyCount = poolParams.ExpriedMaxDestroyCount;
             _expriedMaxDestroyRatio = poolParams.ExpriedMaxDestroyRatio > 0f ? poolParams.ExpriedMaxDestroyRatio : null;
-            _clock = Clocks.GetClock(poolParams.ClockType);
+
             if (poolParams.IsAutoClearExpried)
             {
                 SetAutoClearExpried(poolParams.IsAutoClearExpried);
@@ -100,16 +102,13 @@ namespace PBBox.Core.Pooling
         }
 
         /// <summary>
-        /// 设置每次修剪时最大销毁对象比例或数量，比例优先于固定数量，设置为null或小于等于0表示不使用比例
+        /// 设置每次修剪时最大销毁对象比例和数量，比例销毁的最大数量不超过设定数量，设置为null或小于等于0表示不使用比例
         /// </summary>
-        /// <param name="expriedMaxDestroyRatio"></param>
-        /// <param name="expriedMaxDestroyCount"></param>
-        /// <returns></returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ObjectPool<T> SetExpriedMaxDestroyCount(float? expriedMaxDestroyRatio, int expriedMaxDestroyCount = int.MaxValue)
         {
-            _expriedMaxDestroyRatio = expriedMaxDestroyRatio.HasValue && expriedMaxDestroyRatio.Value > 0f ? expriedMaxDestroyRatio.Value : null;
             _expriedMaxDestroyCount = expriedMaxDestroyCount;
+            _expriedMaxDestroyRatio = expriedMaxDestroyRatio.HasValue && expriedMaxDestroyRatio.Value > 0f ? expriedMaxDestroyRatio.Value : null;
             return this;
         }
 

@@ -57,7 +57,7 @@ namespace PBBox.Core.Pooling
         public Clocks.ClockType ClockType;
 
         /// <summary>
-        /// 每次修剪时最大销毁对象比例，优先于固定数量，设置为小于等于0表示不使用比例
+        /// 每次修剪时最大销毁对象比例，设置为小于等于0表示不使用比例，实际不超过最大销毁数量
         /// </summary>
 #if UNITY_5_3_OR_NEWER
         [Tooltip("每次修剪时最大销毁对象比例，优先于固定数量，设置为小于等于0表示不使用比例")]
@@ -79,5 +79,17 @@ namespace PBBox.Core.Pooling
         [Tooltip("是否自动清理超时对象")]
 #endif
         public bool IsAutoClearExpried;
+        
+        
+        public ObjectPoolParams(ObjectPoolParams other)
+        {
+            InitialCapacity = other.InitialCapacity;
+            MaxSize = other.MaxSize;
+            IdleTimeoutSec = other.IdleTimeoutSec;
+            ClockType = other.ClockType;
+            ExpriedMaxDestroyRatio = other.ExpriedMaxDestroyRatio;
+            ExpriedMaxDestroyCount = other.ExpriedMaxDestroyCount;
+            IsAutoClearExpried = other.IsAutoClearExpried;
+        }
     }
 }

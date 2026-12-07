@@ -21,21 +21,7 @@ namespace PBBox.Core.Pooling.Unity
                 throw new InvalidOperationException("Prefab is null.");
             }
             var obj = GameObject.Instantiate(prefab, _idleRoot);
-            obj.SetActive(false);
-            var entry = new PoolEntry(obj);
-            if (entry.Comp == null)
-            {
-                DestoryEntry(entry);
-                throw new InvalidOperationException("Can not find component of type T on the instantiated GameObject.");
-            }
-            entry.CacheComps(ref _cacheHolder, ref _cacheRents, ref _cacheReturns);
-            entry.PoolHolder?.BindPool(this, entry.Comp);
-            if (_isTrackActiveItemDestroy)
-            {
-                entry.SubscribeOnDestroy(OnItemDestory);
-            }
-            _onCreate?.Invoke(entry.Comp);
-            return entry;
+            return CreateEntryInternal(obj);
         }
 
         private async Task<PoolEntry> CreateEntryAsync(CancellationToken cancellationToken)
@@ -67,13 +53,13 @@ namespace PBBox.Core.Pooling.Unity
                 DestoryEntry(entry);
                 throw new InvalidOperationException("Can not find component of type T on the instantiated GameObject.");
             }
+            _onCreate?.Invoke(entry.Comp);//放此处可让外部自行动态添加组件
             entry.CacheComps(ref _cacheHolder, ref _cacheRents, ref _cacheReturns);
             entry.PoolHolder?.BindPool(this, entry.Comp);
             if (_isTrackActiveItemDestroy)
             {
                 entry.SubscribeOnDestroy(OnItemDestory);
             }
-            _onCreate?.Invoke(entry.Comp);
             return entry;
         }
         

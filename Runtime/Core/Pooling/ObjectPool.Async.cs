@@ -10,7 +10,7 @@ using PBBox.Core.Timing;
 
 namespace PBBox.Core.Pooling
 {
-    public sealed partial class ObjectPool<T> : IObjectPoolAsync<T> where T : class
+    public sealed partial class ObjectPool<T> : IAsyncObjectPool<T> where T : class
     {
         private readonly Func<CancellationToken, Task<T>> _createAsyncFunc;
         public ObjectPool(Func<CancellationToken, Task<T>> createAsyncFunc, Func<T> createFunc, Action<T> onRent = null, Action<T> onReturn = null, Action<T> onDestroy = null, int initialCapacity = 10, int maxSize = 10000)
@@ -49,14 +49,10 @@ namespace PBBox.Core.Pooling
 
         public async Task<int> PreCreateAsync(int count, CancellationToken cancellationToken)
         {
-            if(cancellationToken.IsCancellationRequested)
-            {
-                return 0;
-            }
             int createdCount = 0;
             if (count > 0)
             {
-                if (!_cachedItem.IsValid)
+                if (!_cachedItem.IsValid && !cancellationToken.IsCancellationRequested)
                 {
                     var obj = await CreateNewObjAsync(cancellationToken);
                     if (obj != null)

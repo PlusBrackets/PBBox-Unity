@@ -64,7 +64,7 @@ namespace PBBox.Core.Pooling
     /// 异步对象池接口，定义了对象池的异步操作
     /// </summary>
     /// <typeparam name="T"></typeparam>
-    public interface IObjectPoolAsync<T> : IObjectPool where T : class
+    public interface IAsyncObjectPool<T> : IObjectPool where T : class
     {
         /// <summary>
         /// 预创建指定数量的对象，中途可通过取消令牌取消操作，返回实际创建数量

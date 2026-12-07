@@ -35,6 +35,14 @@ namespace PBBox.Core.Pooling.Unity
 
         public ObjectPoolParams InternalParams;
 
+        public GameObjectPoolParams(GameObjectPoolParams other)
+        {
+            IsActiveObjOnRent = other.IsActiveObjOnRent;
+            IsUnactiveObjOnReturn = other.IsUnactiveObjOnReturn;
+            IsTrackActiveItemDestroy = other.IsTrackActiveItemDestroy;
+            IsDestroyActiveItemsOnPoolDispose = other.IsDestroyActiveItemsOnPoolDispose;
+            InternalParams = other.InternalParams;
+        }
     }
 }
 #endif

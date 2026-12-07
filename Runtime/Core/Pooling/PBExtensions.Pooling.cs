@@ -24,7 +24,7 @@ namespace PBBox
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledObject Rent<T>(this IPoolManager manager, out T obj, Func<IObjectPool<T>> createPoolFunc = null) where T : class
         {
-            var pool = manager.GetPool<T>(createPoolFunc);
+            var pool = manager.GetOrCreatePool<T>(createPoolFunc);
             if (pool != null)
             {
                 obj = pool.Rent();
@@ -37,7 +37,7 @@ namespace PBBox
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledObject Rent<T>(this IPoolManager manager, object key, out T obj, Func<IObjectPool<T>> createPoolFunc = null) where T : class
         {
-            var pool = manager.GetPool<T>(key, createPoolFunc);
+            var pool = manager.GetOrCreatePool<T>(key, createPoolFunc);
             if (pool != null)
             {
                 obj = pool.Rent();
@@ -50,7 +50,7 @@ namespace PBBox
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledObject Rent<T>(this IPoolManager manager, int key, out T obj, Func<IObjectPool<T>> createPoolFunc = null) where T : class
         {
-            var pool = manager.GetPool<T>(key, createPoolFunc);
+            var pool = manager.GetOrCreatePool<T>(key, createPoolFunc);
             if (pool != null)
             {
                 obj = pool.Rent();
@@ -63,49 +63,49 @@ namespace PBBox
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static T RentGeneric<T>(this IPoolManager manager) where T : class, new()
         {
-            return manager.Rent<T>(ObjectPool.CreateGenericFactory<T>);
+            return manager.Rent<T>(ObjectPool.CreateGenericFactoryInternal<T>);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledObject RentGeneric<T>(this IPoolManager manager, out T obj) where T : class, new()
         {
-            return manager.Rent<T>(out obj, ObjectPool.CreateGenericFactory<T>);
+            return manager.Rent<T>(out obj, ObjectPool.CreateGenericFactoryInternal<T>);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static List<T> RentList<T>(this IPoolManager manager)
         {
-            return manager.Rent<List<T>>(ObjectPool.CreateCollectionFactory<List<T>, T>);
+            return manager.Rent<List<T>>(ObjectPool.CreateCollectionFactoryInternal<List<T>, T>);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledObject RentList<T>(this IPoolManager manager, out List<T> obj)
         {
-            return manager.Rent<List<T>>(out obj, ObjectPool.CreateCollectionFactory<List<T>, T>);
+            return manager.Rent<List<T>>(out obj, ObjectPool.CreateCollectionFactoryInternal<List<T>, T>);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static HashSet<T> RentHashSet<T>(this IPoolManager manager)
         {
-            return manager.Rent<HashSet<T>>(ObjectPool.CreateCollectionFactory<HashSet<T>, T>);
+            return manager.Rent<HashSet<T>>(ObjectPool.CreateCollectionFactoryInternal<HashSet<T>, T>);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledObject RentHashSet<T>(this IPoolManager manager, out HashSet<T> obj)
         {
-            return manager.Rent<HashSet<T>>(out obj, ObjectPool.CreateCollectionFactory<HashSet<T>, T>);
+            return manager.Rent<HashSet<T>>(out obj, ObjectPool.CreateCollectionFactoryInternal<HashSet<T>, T>);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Dictionary<TKey, TValue> RentDictionary<TKey, TValue>(this IPoolManager manager)
         {
-            return manager.Rent<Dictionary<TKey, TValue>>(ObjectPool.CreateCollectionFactory<Dictionary<TKey, TValue>, KeyValuePair<TKey, TValue>>);
+            return manager.Rent<Dictionary<TKey, TValue>>(ObjectPool.CreateCollectionFactoryInternal<Dictionary<TKey, TValue>, KeyValuePair<TKey, TValue>>);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledObject RentDictionary<TKey, TValue>(this IPoolManager manager, out Dictionary<TKey, TValue> obj)
         {
-            return manager.Rent<Dictionary<TKey, TValue>>(out obj, ObjectPool.CreateCollectionFactory<Dictionary<TKey, TValue>, KeyValuePair<TKey, TValue>>);
+            return manager.Rent<Dictionary<TKey, TValue>>(out obj, ObjectPool.CreateCollectionFactoryInternal<Dictionary<TKey, TValue>, KeyValuePair<TKey, TValue>>);
         }
 
         /// <summary>

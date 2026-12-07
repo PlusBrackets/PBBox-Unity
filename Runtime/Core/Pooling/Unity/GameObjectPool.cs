@@ -20,11 +20,11 @@ namespace PBBox.Core.Pooling.Unity
     /// <para>支持单个IPoolHolder组件绑定到对象池</para>
     /// </summary>
     /// <typeparam name="T"></typeparam>
-    public sealed partial class GameObjectPool<T> : IObjectPool<T>, IObjectPoolAsync<T>, IObjectPool, ITimeoutCleanupPool, IDisposable where T : Component
+    public sealed partial class GameObjectPool<T> : IObjectPool<T>, IAsyncObjectPool<T>, IObjectPool, ITimeoutCleanupPool, IDisposable where T : Component
     {
         #region Fields
         private ObjectPool<PoolEntry> _pool;
-        private Dictionary<GameObject, PoolEntry> _activeItems = new Dictionary<GameObject, PoolEntry>(ReferenceComparer<GameObject>.Instance);
+        private Dictionary<GameObject, PoolEntry> _activeItems = new Dictionary<GameObject, PoolEntry>();
         private GameObject _prefab;
         private readonly AssetRef<GameObject> _prefabHandle;
         private readonly bool _isActiveObjOnRent;
@@ -57,25 +57,25 @@ namespace PBBox.Core.Pooling.Unity
 
         #region Constructors
 
-        public GameObjectPool(GameObject prefab, Action<T> onCreate = null, bool isGoActiveOnRent = true, bool isGoUnactiveOnReturn = true, bool trackActiveItemDestroy = false, int initialCapacity = 10, int maxSize = 10000)
+        public GameObjectPool(GameObject prefab, Action<T> onCreate = null, bool isActiveObjOnRent = true, bool isUnactiveObjOnReturn = true, bool isTrackActiveItemDestroy = false, int initialCapacity = 10, int maxSize = 10000)
         {
             _prefab = prefab;
             _prefabHandle = null;
             _onCreate = onCreate;
-            _isActiveObjOnRent = isGoActiveOnRent;
-            _isUnactiveObjOnReturn = isGoUnactiveOnReturn;
-            _isTrackActiveItemDestroy = trackActiveItemDestroy;
+            _isActiveObjOnRent = isActiveObjOnRent;
+            _isUnactiveObjOnReturn = isUnactiveObjOnReturn;
+            _isTrackActiveItemDestroy = isTrackActiveItemDestroy;
             _pool = new ObjectPool<PoolEntry>(CreateEntryAsync, CreateEntry, null, null, DestoryEntry, initialCapacity, maxSize);
         }
 
-        public GameObjectPool(AssetKey assetKey, Action<T> onCreate = null, bool isGoActiveOnRent = true, bool isGoUnactiveOnReturn = true, bool trackActiveItemDestroy = false, int initialCapacity = 10, int maxSize = 10000)
+        public GameObjectPool(AssetKey assetKey, Action<T> onCreate = null, bool isActiveObjOnRent = true, bool isUnactiveObjOnReturn = true, bool isTrackActiveItemDestroy = false, int initialCapacity = 10, int maxSize = 10000)
         {
             _prefab = null;
             _prefabHandle = new AssetRef<GameObject>(assetKey);
             _onCreate = onCreate;
-            _isActiveObjOnRent = isGoActiveOnRent;
-            _isUnactiveObjOnReturn = isGoUnactiveOnReturn;
-            _isTrackActiveItemDestroy = trackActiveItemDestroy;
+            _isActiveObjOnRent = isActiveObjOnRent;
+            _isUnactiveObjOnReturn = isUnactiveObjOnReturn;
+            _isTrackActiveItemDestroy = isTrackActiveItemDestroy;
             _pool = new ObjectPool<PoolEntry>(CreateEntryAsync, CreateEntry, null, null, DestoryEntry, initialCapacity, maxSize);
         }
 
@@ -123,7 +123,7 @@ namespace PBBox.Core.Pooling.Unity
         }
 
         /// <summary>
-        /// 设置每次修剪时最大销毁对象比例或数量，比例优先于固定数量，设置为null或小于等于0表示不使用比例
+        /// 设置每次修剪时最大销毁对象比例和数量，比例销毁的最大数量不超过设定数量，设置为null或小于等于0表示不使用比例
         /// </summary>
         public GameObjectPool<T> SetExpriedMaxDestroyCount(float? expriedMaxDestroyRatio, int expriedMaxDestroyCount = int.MaxValue)
         {
@@ -151,38 +151,6 @@ namespace PBBox.Core.Pooling.Unity
         
         #endregion
 
-        /// <summary>
-        /// 使用AssetKey构造的对象池时，可选异步预加载资源
-        /// </summary>
-        public async Task<GameObjectPool<T>> PreloadAssetAsync()
-        {
-            if (_prefabHandle == null)
-            {
-                return this;
-            }
-            if (_prefab == null)
-            {
-                _prefab = await _prefabHandle.GetOrLoadAsync();
-            }
-            return this;
-        }
-
-        /// <summary>
-        /// 使用AssetKey构造的对象池时，可选预加载资源
-        /// </summary>
-        public GameObjectPool<T> PreloadAsset()
-        {
-            if (_prefabHandle == null)
-            {
-                return this;
-            }
-            if (_prefab == null)
-            {
-                _prefab = _prefabHandle.GetOrLoad();
-            }
-            return this;
-        }
-
         public int PreCreate(int count)
         {
             return _pool.PreCreate(count);
@@ -192,7 +160,6 @@ namespace PBBox.Core.Pooling.Unity
         {
             return _pool.PreCreateAsync(count, cancellationToken);
         }
-
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public T Rent()
@@ -274,11 +241,11 @@ namespace PBBox.Core.Pooling.Unity
                     entry.RentHandlers[i].OnRentFromPool();
                 }
             }
-            _activeItems.Add(entry.Go, entry);
             if (_isActiveObjOnRent && entry.Go.activeSelf == false)
             {
                 entry.Go.SetActive(true);
             }
+            _activeItems.Add(entry.Go, entry);
             return entry.Comp;
         }
 
@@ -287,11 +254,11 @@ namespace PBBox.Core.Pooling.Unity
         /// <param name="comp"></param>
         /// <param name="needRefreshHandlerCache"></param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool Return(T comp, bool needRefreshHandlerCache = false)
+        public bool Return(GameObject obj, bool needRefreshHandlerCache = false)
         {
-            if (!_activeItems.Remove(comp.gameObject, out var entry))
+            if (!_activeItems.Remove(obj, out var entry))
             {
-                Log.Error($"Attempted to return an object that is not in the active items: {comp}", $"GameObjectPool<{typeof(T).Name}>", Log.PBBoxLoggerName);
+                Log.Error($"Attempted to return an object that is not in the active items: {obj}", obj, $"GameObjectPool<{typeof(T).Name}>", Log.PBBoxLoggerName);
                 return false;
             }
             if (needRefreshHandlerCache)
@@ -300,6 +267,10 @@ namespace PBBox.Core.Pooling.Unity
                 entry.RefreshCache();
                 entry.PoolHolder?.BindPool(this, entry.Comp);
             }
+            if (_isUnactiveObjOnReturn && entry.Go.activeSelf)
+            {
+                entry.Go.SetActive(false);
+            }
             if (entry.ReturnHandlers != null)
             {
                 for (int i = 0; i < entry.ReturnHandlers.Length; i++)
@@ -307,27 +278,47 @@ namespace PBBox.Core.Pooling.Unity
                     entry.ReturnHandlers[i].OnReturnToPool();
                 }
             }
-            if (_isUnactiveObjOnReturn && entry.Go.activeSelf)
-            {
-                entry.Go.SetActive(false);
-            }
             entry.Go.transform.SetParent(_idleRoot);
             return _pool.Return(entry);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool Return(T comp, bool needRefreshHandlerCache = false)
+        {
+            return Return(comp.gameObject, needRefreshHandlerCache);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Return(T comp) => Return(comp, false);
 
-        bool IObjectPool.Return(object obj) => Return((T)obj);
+        bool IObjectPool.Return(object obj)
+        {
+            if (obj is GameObject go)
+            {
+                return Return(go);
+            }
+            else if (obj is T comp)
+            {
+                return Return(comp);
+            }
+            return false;
+        }
+
+        public bool IsActiveItem(T comp) => _activeItems.ContainsKey(comp.gameObject);
+
+        public bool IsActiveItem(GameObject obj) => _activeItems.ContainsKey(obj);
 
         /// <summary>
         /// 停止对指定对象的活动状态跟踪，并将其从活动对象列表中移除
         /// </summary>
-        /// <param name="comp"></param>
-        /// <returns></returns>
-        public bool StopActivityTracking(T comp)
+        public bool StopActivityTracking(T comp) => StopActivityTracking(comp.gameObject);
+
+        /// <summary>
+        /// 停止对指定对象的活动状态跟踪，并将其从活动对象列表中移除
+        /// </summary>
+        public bool StopActivityTracking(GameObject obj)
         {
-            if (!_activeItems.Remove(comp.gameObject, out var entry))
+            if (!_activeItems.Remove(obj, out var entry))
             {
                 return false;
             }

@@ -6,16 +6,42 @@
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using PBBox.Core.Pooling.Unity;
+using PBBox.Core.AssetManagement;
+using PBBox.Core.Timing;
 
 namespace PBBox.Core.Pooling
 {
     [AutoStaticsCleanup]
     public static partial class ObjectPool
     {
-        internal static GameObjectPool<T> CreateGameObjectFactory<T>(GameObject prefab) where T : Component
+        public static GameObjectPoolParams DefaultGameObjectPoolParams => new GameObjectPoolParams
         {
-            return new GameObjectPool<T>(prefab,isGoActiveOnRent: true, isGoUnactiveOnReturn: true, trackActiveItemDestroy: false);
+            IsActiveObjOnRent = true,
+            IsUnactiveObjOnReturn = true,
+            IsTrackActiveItemDestroy = false,
+            IsDestroyActiveItemsOnPoolDispose = true,
+            InternalParams = new ObjectPoolParams
+            {
+                InitialCapacity = 10,
+                MaxSize = 10000,
+                IdleTimeoutSec = 600f,
+                ClockType = Clocks.ClockType.Default,
+                ExpriedMaxDestroyRatio = 0.3f,
+                ExpriedMaxDestroyCount = 60,
+                IsAutoClearExpried = true,
+            }
+        };
+
+        internal static GameObjectPool<T> CreateGameObjectFactoryInternal<T>(GameObject prefab) where T : Component
+        {
+            return new GameObjectPool<T>(prefab, DefaultGameObjectPoolParams);
         }
+
+        internal static GameObjectPool<T> CreateGameObjectFactoryInternal<T>(AssetKey assetKey) where T : Component
+        {
+            return new GameObjectPool<T>(assetKey, DefaultGameObjectPoolParams);
+        }
+
     }
 }
  #endif
