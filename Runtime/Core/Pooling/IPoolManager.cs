@@ -8,6 +8,10 @@ using PBBox.Core.Singletons;
 
 namespace PBBox.Core.Pooling
 {
+    /// <summary>
+    /// <para>对象池管理器接口，提供对象池的注册、注销、获取和对象租用等功能</para>
+    /// <para>默认支持type类型的键值，也支持通过对象类型或整数键管理对象池</para>
+    /// </summary>
     public interface IPoolManager : ISingleton<IPoolManager>, IPoolHub<object>, IPoolHub<int>
     {
         /// <summary>

@@ -30,35 +30,61 @@ namespace PBBox
                 ObjectPool.UnregisterAutoClearExpried(pool);
             }
         }
-        
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static PooledObject Rent<T>(this IObjectPool<T> pool, out T obj) where T : class
+        public static PooledHandle<T> Rent<T>(this IObjectPool<T> pool, out T obj) where T : class
         {
             obj = pool.Rent();
-            return new PooledObject(obj, pool);
+            return new PooledHandle<T>(obj, pool);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static PooledObject Rent<T>(this IPoolManager manager, out T obj, Func<IObjectPool<T>> createPoolFunc = null) where T : class
+        public static PooledHandle<T> Rent<T>(this IPoolManager manager, out T obj, Func<IObjectPool<T>> createPoolFunc = null) where T : class
         {
             var pool = manager.GetOrCreatePool<T>(createPoolFunc);
             if (pool != null)
             {
                 obj = pool.Rent();
-                return new PooledObject(obj, pool);
+                return new PooledHandle<T>(obj, pool);
             }
             obj = null;
             return default;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static PooledObject Rent<T, TKey>(this IPoolHub<TKey> hub, TKey key, out T obj, Func<IObjectPool<T>> createPoolFunc = null) where T : class
+        public static PooledHandle<T> Rent<T, T2>(this IPoolManager manager, out T obj, T2 template, Func<T2, IObjectPool<T>> createPoolFunc = null) where T : class
+        {
+            var pool = manager.GetOrCreatePool(template, createPoolFunc);
+            if (pool != null)
+            {
+                obj = pool.Rent();
+                return new PooledHandle<T>(obj, pool);
+            }
+            obj = null;
+            return default;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static PooledHandle<T> Rent<T, TKey>(this IPoolHub<TKey> hub, TKey key, out T obj, Func<IObjectPool<T>> createPoolFunc = null) where T : class
         {
             var pool = hub.GetOrCreatePool<T>(key, createPoolFunc);
             if (pool != null)
             {
                 obj = pool.Rent();
-                return new PooledObject(obj, pool);
+                return new PooledHandle<T>(obj, pool);
+            }
+            obj = null;
+            return default;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static PooledHandle<T> Rent<T, TKey, T2>(this IPoolHub<TKey> hub, TKey key, out T obj, T2 template, Func<T2, IObjectPool<T>> createPoolFunc = null) where T : class
+        {
+            var pool = hub.GetOrCreatePool(key, template, createPoolFunc);
+            if (pool != null)
+            {
+                obj = pool.Rent();
+                return new PooledHandle<T>(obj, pool);
             }
             obj = null;
             return default;
@@ -77,12 +103,12 @@ namespace PBBox
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static PooledObject RentGeneric<T>(this IPoolManager manager, out T obj) where T : class, new()
+        public static PooledHandle<T> RentGeneric<T>(this IPoolManager manager, out T obj) where T : class, new()
         {
             return manager.Rent(out obj, ObjectPool.CreateGenericFactoryInternal<T>);
         }
 
-        public static PooledObject RentGeneric<T, TKey>(this IPoolHub<TKey> hub, TKey key, out T obj) where T : class, new()
+        public static PooledHandle<T> RentGeneric<T, TKey>(this IPoolHub<TKey> hub, TKey key, out T obj) where T : class, new()
         {
             return hub.Rent(key, out obj, ObjectPool.CreateGenericFactoryInternal<T>);
         }
@@ -101,13 +127,13 @@ namespace PBBox
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static PooledObject RentList<T>(this IPoolManager manager, out List<T> obj)
+        public static PooledHandle<List<T>> RentList<T>(this IPoolManager manager, out List<T> obj) 
         {
             return manager.Rent(out obj, ObjectPool.CreateCollectionFactoryInternal<List<T>, T>);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static PooledObject RentList<T, TKey>(this IPoolHub<TKey> hub, TKey key, out List<T> obj)
+        public static PooledHandle<List<T>> RentList<T, TKey>(this IPoolHub<TKey> hub, TKey key, out List<T> obj)
         {
             return hub.Rent(key, out obj, ObjectPool.CreateCollectionFactoryInternal<List<T>, T>);
         }
@@ -126,13 +152,13 @@ namespace PBBox
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static PooledObject RentHashSet<T>(this IPoolManager manager, out HashSet<T> obj)
+        public static PooledHandle<HashSet<T>> RentHashSet<T>(this IPoolManager manager, out HashSet<T> obj)
         {
             return manager.Rent(out obj, ObjectPool.CreateCollectionFactoryInternal<HashSet<T>, T>);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static PooledObject RentHashSet<T, TKey>(this IPoolHub<TKey> hub, TKey key, out HashSet<T> obj)
+        public static PooledHandle<HashSet<T>> RentHashSet<T, TKey>(this IPoolHub<TKey> hub, TKey key, out HashSet<T> obj)
         {
             return hub.Rent(key, out obj, ObjectPool.CreateCollectionFactoryInternal<HashSet<T>, T>);
         }
@@ -151,13 +177,13 @@ namespace PBBox
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static PooledObject RentDictionary<TKey, TValue>(this IPoolManager manager, out Dictionary<TKey, TValue> obj)
+        public static PooledHandle<Dictionary<TKey, TValue>> RentDictionary<TKey, TValue>(this IPoolManager manager, out Dictionary<TKey, TValue> obj)
         {
             return manager.Rent(out obj, ObjectPool.CreateCollectionFactoryInternal<Dictionary<TKey, TValue>, KeyValuePair<TKey, TValue>>);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static PooledObject RentDictionary<TKey, TValue, TKeyHub>(this IPoolHub<TKeyHub> hub, TKeyHub key, out Dictionary<TKey, TValue> obj)
+        public static PooledHandle<Dictionary<TKey, TValue>> RentDictionary<TKey, TValue, TKeyHub>(this IPoolHub<TKeyHub> hub, TKeyHub key, out Dictionary<TKey, TValue> obj)
         {
             return hub.Rent(key, out obj, ObjectPool.CreateCollectionFactoryInternal<Dictionary<TKey, TValue>, KeyValuePair<TKey, TValue>>);
         }

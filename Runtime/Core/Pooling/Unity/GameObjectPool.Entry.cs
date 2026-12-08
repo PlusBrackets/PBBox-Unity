@@ -11,9 +11,49 @@ using UnityEngine;
 
 namespace PBBox.Core.Pooling.Unity
 {
-    public sealed partial class GameObjectPool<T> where T : Component
+
+    public sealed partial class GameObjectPool
     {
-        private PoolEntry CreateEntry()
+        private PooledGameObject _oldestActiveObject;
+        private PooledGameObject _newestActiveObject;
+
+        private void AddEntryToLastLinked(PooledGameObject entry)
+        {
+            if (_newestActiveObject != null)
+            {
+                _newestActiveObject.Next = entry;
+                entry.Previous = _newestActiveObject;
+            }
+            _newestActiveObject = entry;
+            if (_oldestActiveObject == null)
+            {
+                _oldestActiveObject = entry;
+            }
+        }
+
+        private void RemoveEntryFromLinked(PooledGameObject entry)
+        {
+            if (_oldestActiveObject == entry)
+            {
+                _oldestActiveObject = entry.Next;
+            }
+            if (_newestActiveObject == entry)
+            {
+                _newestActiveObject = entry.Previous;
+            }
+            if (entry.Previous != null)
+            {
+                entry.Previous.Next = entry.Next;
+            }
+            if (entry.Next != null)
+            {
+                entry.Next.Previous = entry.Previous;
+            }
+            entry.Previous = null;
+            entry.Next = null;
+        }
+
+        private PooledGameObject CreateEntry()
         {
             var prefab = _prefab != null ? _prefab : _prefab = _prefabHandle?.GetOrLoad();
             if (prefab == null)
@@ -24,7 +64,7 @@ namespace PBBox.Core.Pooling.Unity
             return CreateEntryInternal(obj);
         }
 
-        private async Task<PoolEntry> CreateEntryAsync(CancellationToken cancellationToken)
+        private async Task<PooledGameObject> CreateEntryAsync(CancellationToken cancellationToken)
         {
             var prefab = _prefab != null ? _prefab : _prefab = await _prefabHandle?.GetOrLoadAsync();
             if (cancellationToken.IsCancellationRequested)
@@ -44,100 +84,45 @@ namespace PBBox.Core.Pooling.Unity
             return null;
         }
 
-        private PoolEntry CreateEntryInternal(GameObject obj)
+        private PooledGameObject CreateEntryInternal(GameObject obj)
         {
             obj.SetActive(false);
-            var entry = new PoolEntry(obj);
-            if (entry.Comp == null)
+            var entry = new PooledGameObject(obj);
+            entry.Handler?.OnCreateAsPoolable();
+            if (entry.Handler is IPoolHolder poolHolder)
             {
-                DestoryEntry(entry);
-                throw new InvalidOperationException("Can not find component of type T on the instantiated GameObject.");
+                poolHolder.BindPool(this, entry);
             }
-            _onCreate?.Invoke(entry.Comp);//放此处可让外部自行动态添加组件
-            entry.CacheComps(ref _cacheHolder, ref _cacheRents, ref _cacheReturns);
-            entry.PoolHolder?.BindPool(this, entry.Comp);
+            _onCreate?.Invoke(entry);
             if (_isTrackActiveItemDestroy)
             {
-                entry.SubscribeOnDestroy(OnItemDestory);
+                entry.SubscribeOnDestroyInternal(OnItemDestory);
             }
             return entry;
         }
-        
-        private void OnItemDestory(PoolEntry entry)
+
+        private void OnItemDestory(GameObject obj)
         {
-            _activeItems.Remove(entry.Go);
-            entry.Dispose();
+            if (_activeItems.Remove(obj, out var entry))
+            {
+                RemoveEntryFromLinked(entry);
+                entry.DisposeInternal();
+            }
         }
 
-
-        private void DestoryEntry(PoolEntry entry)
+        private void DestoryEntry(PooledGameObject entry)
         {
-            var go = entry.Go;
-            entry.Dispose();
+            var go = entry.GameObject;
+            RemoveEntryFromLinked(entry);
+            entry.DisposeInternal();
             if (go != null)
             {
                 GameObject.Destroy(go);
             }
         }
 
-        private sealed class PoolEntry : IDisposable
-        {
-            public GameObject Go;
-            public T Comp;
-            public IPoolHolder PoolHolder { get; private set; }
-            public IPoolRentHandler[] RentHandlers { get; private set; }
-            public IPoolReturnHandler[] ReturnHandlers { get; private set; }
-            public EventSubscription OnDestroySubscription { get; private set; }
-
-            public PoolEntry(GameObject go)
-            {
-                Go = go;
-                Comp = go.GetComponent<T>();
-            }
-
-            public void CacheComps(ref bool cacheHolder, ref bool cacheRents, ref bool cacheReturns)
-            {
-                if (cacheHolder)
-                {
-                    PoolHolder = (Comp as IPoolHolder) ?? Go.GetComponent<IPoolHolder>();
-                    cacheHolder = PoolHolder != null;
-                }
-                if (cacheRents)
-                {
-                    RentHandlers = Go.GetComponents<IPoolRentHandler>();
-                    cacheRents = RentHandlers != null && RentHandlers.Length > 0;
-                }
-                if (cacheReturns)
-                {
-                    ReturnHandlers = Go.GetComponents<IPoolReturnHandler>();
-                    cacheReturns = ReturnHandlers != null && ReturnHandlers.Length > 0;
-                }
-            }
-
-            public void SubscribeOnDestroy(Action<PoolEntry> onDestroy)
-            {
-                OnDestroySubscription = Go.OnDestroyedEvent().Subscribe(_ => onDestroy(this));
-            }
-
-            public void RefreshCache()
-            {
-                PoolHolder = (Comp as IPoolHolder) ?? Go.GetComponent<IPoolHolder>();
-                RentHandlers = Go.GetComponents<IPoolRentHandler>();
-                ReturnHandlers = Go.GetComponents<IPoolReturnHandler>();
-            }
-
-            public void Dispose()
-            {
-                OnDestroySubscription.Dispose();
-                PoolHolder.SafeNullUnityObject()?.BindPool(null, null);
-                Go = null;
-                Comp = null;
-                PoolHolder = null;
-                RentHandlers = null;
-                ReturnHandlers = null;
-            }
-        }
     }
+    
 }
 
 #endif

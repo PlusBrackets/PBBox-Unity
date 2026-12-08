@@ -41,13 +41,13 @@ namespace PBBox
         }
         
         /// <summary>
-        /// 安全地处理Unity对象的空引用，即使对象被销毁也会返回null
+        /// 安全地处理可以被销毁的Unity对象，如果对象被销毁会返回空
         /// </summary>
         /// <typeparam name="T"></typeparam>
         /// <param name="obj"></param>
         /// <returns></returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static T SafeNullUnityObject<T>(this T obj) where T : class
+        public static T NullIfDestroyed<T>(this T obj) where T : class
         {
             if (obj == null)
             {

@@ -112,7 +112,7 @@ namespace PBBox.Core.AssetManagement
                     return false;
                 }
 #if UNITY_5_3_OR_NEWER
-                return Asset.SafeNullUnityObject() != null;
+                return Asset.NullIfDestroyed() != null;
 #else
                 return Asset != null;
 #endif

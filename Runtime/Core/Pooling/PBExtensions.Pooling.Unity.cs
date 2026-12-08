@@ -3,9 +3,7 @@
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 #if UNITY_5_3_OR_NEWER
-
 using System;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using PBBox.Core.AssetManagement;
@@ -15,29 +13,32 @@ using UnityEngine;
 
 namespace PBBox
 {
+    using PooledGO = PooledGameObject;
+    using GOPoolDef = GameObjectPoolDefinition;
+
     public static partial class PBExtensions
     {
-        public static T RentGameObject<T>(this IPoolHub<object> hub, GameObject prefab, Func<GameObject, IObjectPool<T>> createFunc = null) where T : Component
+        public static PooledGO RentGameObject<TKey>(this IPoolHub<TKey> hub, TKey key, GameObject prefab, Func<GameObject, IObjectPool<PooledGO>> createFunc = null)
         {
-            return hub.GetOrCreatePool(prefab, prefab, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal<T>)?.Rent();
+            return hub.GetOrCreatePool(key, prefab, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal)?.Rent();
         }
 
-        public static PooledObject RentGameObject<T>(this IPoolHub<object> hub, GameObject prefab, out T obj, Func<GameObject, IObjectPool<T>> createFunc = null) where T : Component
+        public static PooledHandle<PooledGO> RentGameObject<TKey>(this IPoolHub<TKey> hub, TKey key, GameObject prefab, out PooledGO obj, Func<GameObject, IObjectPool<PooledGO>> createFunc = null)
         {
-            var pool = hub.GetOrCreatePool(prefab, prefab, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal<T>);
+            var pool = hub.GetOrCreatePool(key, prefab, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal);
             if (pool != null)
             {
                 obj = pool.Rent();
-                return new PooledObject(obj, pool);
+                return new PooledHandle<PooledGO>(obj, pool);
             }
             obj = null;
             return default;
         }
 
-        public static Task<T> RentGameObjectAsync<T>(this IPoolHub<object> hub, GameObject prefab, Func<GameObject, IObjectPool<T>> createFunc = null, CancellationToken cancellationToken = default) where T : Component
+        public static Task<PooledGO> RentGameObjectAsync<TKey>(this IPoolHub<TKey> hub, TKey key, GameObject prefab, Func<GameObject, IObjectPool<PooledGO>> createFunc = null, CancellationToken cancellationToken = default)
         {
-            var pool = hub.GetOrCreatePool(prefab, prefab, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal<T>);
-            if (pool is IAsyncObjectPool<T> asyncPool)
+            var pool = hub.GetOrCreatePool(key, prefab, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal);
+            if (pool is IAsyncObjectPool<PooledGO> asyncPool)
             {
                 return asyncPool.RentAsync(cancellationToken);
             }
@@ -47,28 +48,46 @@ namespace PBBox
             }
         }
 
+        /// <summary>
+        /// 使用prefab作为key
+        /// </summary>
+        public static PooledGO RentGameObject(this IPoolHub<GameObject> hub, GameObject prefab, Func<GameObject, IObjectPool<PooledGO>> createFunc = null)
+            => RentGameObject(hub, prefab, prefab, createFunc);
 
-        public static T RentGameObject<T, TKey>(this IPoolHub<TKey> hub, TKey key, GameObject prefab, Func<GameObject, IObjectPool<T>> createFunc = null) where T : Component
+        /// <summary>
+        /// 使用prefab作为key
+        /// </summary>
+        public static PooledHandle<PooledGO> RentGameObject(this IPoolHub<GameObject> hub, GameObject prefab, out PooledGO obj, Func<GameObject, IObjectPool<PooledGO>> createFunc = null)
+            => RentGameObject(hub, prefab, prefab, out obj, createFunc);
+
+        /// <summary>
+        /// 使用prefab作为key
+        /// </summary>
+        public static Task<PooledGO> RentGameObjectAsync(this IPoolHub<GameObject> hub, GameObject prefab, Func<GameObject, IObjectPool<PooledGO>> createFunc = null, CancellationToken cancellationToken = default)
+            => RentGameObjectAsync(hub, prefab, prefab, createFunc, cancellationToken);
+
+
+        public static PooledGO RentGameObject<TKey>(this IPoolHub<TKey> hub, TKey key, AssetKey assetKey, Func<AssetKey, IObjectPool<PooledGO>> createFunc = null)
         {
-            return hub.GetOrCreatePool(key, prefab, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal<T>)?.Rent();
+            return hub.GetOrCreatePool(key, assetKey, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal)?.Rent();
         }
 
-        public static PooledObject RentGameObject<T, TKey>(this IPoolHub<TKey> hub, TKey key, GameObject prefab, out T obj, Func<GameObject, IObjectPool<T>> createFunc = null) where T : Component
+        public static PooledHandle<PooledGO> RentGameObject<TKey>(this IPoolHub<TKey> hub, TKey key, AssetKey assetKey, out PooledGO obj, Func<AssetKey, IObjectPool<PooledGO>> createFunc = null)
         {
-            var pool = hub.GetOrCreatePool(key, prefab, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal<T>);
+            var pool = hub.GetOrCreatePool(key, assetKey, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal);
             if (pool != null)
             {
                 obj = pool.Rent();
-                return new PooledObject(obj, pool);
+                return new PooledHandle<PooledGO>(obj, pool);
             }
             obj = null;
             return default;
         }
 
-        public static Task<T> RentGameObjectAsync<T, TKey>(this IPoolHub<TKey> hub, TKey key, GameObject prefab, Func<GameObject, IObjectPool<T>> createFunc = null, CancellationToken cancellationToken = default) where T : Component
+        public static Task<PooledGO> RentGameObjectAsync<TKey>(this IPoolHub<TKey> hub, TKey key, AssetKey assetKey, Func<AssetKey, IObjectPool<PooledGO>> createFunc = null, CancellationToken cancellationToken = default)
         {
-            var pool = hub.GetOrCreatePool(key, prefab, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal<T>);
-            if (pool is IAsyncObjectPool<T> asyncPool)
+            var pool = hub.GetOrCreatePool(key, assetKey, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal);
+            if (pool is IAsyncObjectPool<PooledGO> asyncPool)
             {
                 return asyncPool.RentAsync(cancellationToken);
             }
@@ -78,28 +97,46 @@ namespace PBBox
             }
         }
 
+        /// <summary>
+        /// 使用assetKey.Path作为key
+        /// </summary>
+        public static PooledGO RentGameObject(this IPoolHub<string> hub, AssetKey assetKey, Func<AssetKey, IObjectPool<PooledGO>> createFunc = null)
+            => RentGameObject(hub, assetKey.Path, assetKey, createFunc);
 
-        public static T RentGameObject<T>(this IPoolHub<object> hub, AssetKey assetKey, Func<AssetKey, IObjectPool<T>> createFunc = null) where T : Component
+        /// <summary>
+        /// 使用assetKey.Path作为key
+        /// </summary>
+        public static PooledHandle<PooledGO> RentGameObject(this IPoolHub<string> hub, AssetKey assetKey, out PooledGO obj, Func<AssetKey, IObjectPool<PooledGO>> createFunc = null)
+            => RentGameObject(hub, assetKey.Path, assetKey, out obj, createFunc);
+
+        /// <summary>
+        /// 使用assetKey.Path作为key
+        /// </summary>
+        public static Task<PooledGO> RentGameObjectAsync<TKey>(this IPoolHub<string> hub, AssetKey assetKey, Func<AssetKey, IObjectPool<PooledGO>> createFunc = null, CancellationToken cancellationToken = default)
+            => RentGameObjectAsync(hub, assetKey.Path, assetKey, createFunc, cancellationToken);
+
+
+        public static PooledGO RentGameObject<TKey>(this IPoolHub<TKey> hub, TKey key, GOPoolDef definition, Func<GOPoolDef, IObjectPool<PooledGO>> createFunc = null)
         {
-            return hub.GetOrCreatePool(assetKey.Path, assetKey, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal<T>)?.Rent();
+            return hub.GetOrCreatePool(key, definition, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal)?.Rent();
         }
 
-        public static PooledObject RentGameObject<T>(this IPoolHub<object> hub, AssetKey assetKey, out T obj, Func<AssetKey, IObjectPool<T>> createFunc = null) where T : Component
+        public static PooledHandle<PooledGO> RentGameObject<TKey>(this IPoolHub<TKey> hub, TKey key, GOPoolDef definition, out PooledGO obj, Func<GOPoolDef, IObjectPool<PooledGO>> createFunc = null)
         {
-            var pool = hub.GetOrCreatePool(assetKey.Path, assetKey, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal<T>);
+            var pool = hub.GetOrCreatePool(key, definition, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal);
             if (pool != null)
             {
                 obj = pool.Rent();
-                return new PooledObject(obj, pool);
+                return new PooledHandle<PooledGO>(obj, pool);
             }
             obj = null;
             return default;
         }
 
-        public static Task<T> RentGameObjectAsync<T, TKey>(this IPoolHub<object> hub, AssetKey assetKey, Func<AssetKey, IObjectPool<T>> createFunc = null, CancellationToken cancellationToken = default) where T : Component
+        public static Task<PooledGO> RentGameObjectAsync<TKey>(this IPoolHub<TKey> hub, TKey key, GOPoolDef definition, Func<GOPoolDef, IObjectPool<PooledGO>> createFunc = null, CancellationToken cancellationToken = default)
         {
-            var pool = hub.GetOrCreatePool(assetKey.Path, assetKey, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal<T>);
-            if (pool is IAsyncObjectPool<T> asyncPool)
+            var pool = hub.GetOrCreatePool(key, definition, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal);
+            if (pool is IAsyncObjectPool<PooledGO> asyncPool)
             {
                 return asyncPool.RentAsync(cancellationToken);
             }
@@ -109,67 +146,23 @@ namespace PBBox
             }
         }
 
+        /// <summary>
+        /// 使用definition作为key
+        /// </summary>
+        public static PooledGO RentGameObject(this IPoolHub<GOPoolDef> hub, GOPoolDef definition, Func<GOPoolDef, IObjectPool<PooledGO>> createFunc = null)
+            => RentGameObject(hub, definition, definition, createFunc);
 
-        public static T RentGameObject<T>(this IPoolHub<string> hub, AssetKey assetKey, Func<AssetKey, IObjectPool<T>> createFunc = null) where T : Component
-        {
-            return hub.GetOrCreatePool(assetKey.Path, assetKey, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal<T>)?.Rent();
-        }
+        /// <summary>
+        /// 使用definition作为key
+        /// </summary>
+        public static PooledHandle<PooledGO> RentGameObject(this IPoolHub<GOPoolDef> hub, GOPoolDef definition, out PooledGO obj, Func<GOPoolDef, IObjectPool<PooledGO>> createFunc = null)
+            => RentGameObject(hub, definition, definition, out obj, createFunc);
 
-        public static PooledObject RentGameObject<T>(this IPoolHub<string> hub, AssetKey assetKey, out T obj, Func<AssetKey, IObjectPool<T>> createFunc = null) where T : Component
-        {
-            var pool = hub.GetOrCreatePool(assetKey.Path, assetKey, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal<T>);
-            if (pool != null)
-            {
-                obj = pool.Rent();
-                return new PooledObject(obj, pool);
-            }
-            obj = null;
-            return default;
-        }
-
-        public static Task<T> RentGameObjectAsync<T>(this IPoolHub<string> hub, AssetKey assetKey, Func<AssetKey, IObjectPool<T>> createFunc = null, CancellationToken cancellationToken = default) where T : Component
-        {
-            var pool = hub.GetOrCreatePool(assetKey.Path, assetKey, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal<T>);
-            if (pool is IAsyncObjectPool<T> asyncPool)
-            {
-                return asyncPool.RentAsync(cancellationToken);
-            }
-            else
-            {
-                return Task.FromResult(pool?.Rent());
-            }
-        }
-
-
-        public static T RentGameObject<T, TKey>(this IPoolHub<TKey> hub, TKey key, AssetKey assetKey, Func<AssetKey, IObjectPool<T>> createFunc = null) where T : Component
-        {
-            return hub.GetOrCreatePool(key, assetKey, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal<T>)?.Rent();
-        }
-
-        public static PooledObject RentGameObject<T, TKey>(this IPoolHub<TKey> hub, TKey key, AssetKey assetKey, out T obj, Func<AssetKey, IObjectPool<T>> createFunc = null) where T : Component
-        {
-            var pool = hub.GetOrCreatePool(key, assetKey, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal<T>);
-            if (pool != null)
-            {
-                obj = pool.Rent();
-                return new PooledObject(obj, pool);
-            }
-            obj = null;
-            return default;
-        }
-
-        public static Task<T> RentGameObjectAsync<T, TKey>(this IPoolHub<TKey> hub, TKey key, AssetKey assetKey, Func<AssetKey, IObjectPool<T>> createFunc = null, CancellationToken cancellationToken = default) where T : Component
-        {
-            var pool = hub.GetOrCreatePool(key, assetKey, createFunc ?? ObjectPool.CreateGameObjectFactoryInternal<T>);
-            if (pool is IAsyncObjectPool<T> asyncPool)
-            {
-                return asyncPool.RentAsync(cancellationToken);
-            }
-            else
-            {
-                return Task.FromResult(pool?.Rent());
-            }
-        }
+        /// <summary>
+        /// 使用definition作为key
+        /// </summary>
+        public static Task<PooledGO> RentGameObjectAsync(this IPoolHub<GOPoolDef> hub, GOPoolDef definition, Func<GOPoolDef, IObjectPool<PooledGO>> createFunc = null, CancellationToken cancellationToken = default)
+            => RentGameObjectAsync(hub, definition, definition, createFunc, cancellationToken);
 
     }
 }

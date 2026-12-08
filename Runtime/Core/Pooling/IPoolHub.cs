@@ -6,7 +6,7 @@ using System;
 
 namespace PBBox.Core.Pooling
 {
-    public interface IPoolHub<TKey>
+    public interface IPoolHub<in TKey>
     {
         /// <summary>
         /// 从外部注册一个对象池

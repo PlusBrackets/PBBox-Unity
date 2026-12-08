@@ -4,7 +4,6 @@
  --------------------------------------------------------*/
 #if UNITY_5_3_OR_NEWER
 using PBBox.Core.AssetManagement;
-using PBBox.Core.Pooling;
 using PBBox.Core.Pooling.Unity;
 using UnityEngine;
 
@@ -15,8 +14,7 @@ public class GameObjectPoolDefinition : ScriptableObject
     private GameObject _prefab;
     [SerializeField]
     private AssetKey _assetKey;
-
-    [SerializeField]
+    [Space, SerializeField]
     private GameObjectPoolParams _poolParams = GameObjectPoolParams.Default;
 
     public GameObject Prefab => _prefab;

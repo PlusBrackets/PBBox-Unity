@@ -20,6 +20,7 @@ namespace PBBox.Core.Pooling
             IsUnactiveObjOnReturn = true,
             IsTrackActiveItemDestroy = false,
             IsDestroyActiveItemsOnPoolDispose = true,
+            IsRecycleOldestWhenFull = false,
             InternalParams = new ObjectPoolParams
             {
                 InitialCapacity = 10,
@@ -32,14 +33,19 @@ namespace PBBox.Core.Pooling
             }
         };
 
-        internal static GameObjectPool<T> CreateGameObjectFactoryInternal<T>(GameObject prefab) where T : Component
+        internal static GameObjectPool CreateGameObjectFactoryInternal(GameObject prefab)
         {
-            return new GameObjectPool<T>(prefab, DefaultGameObjectPoolParams);
+            return new GameObjectPool(prefab, DefaultGameObjectPoolParams);
         }
 
-        internal static GameObjectPool<T> CreateGameObjectFactoryInternal<T>(AssetKey assetKey) where T : Component
+        internal static GameObjectPool CreateGameObjectFactoryInternal(AssetKey assetKey)
         {
-            return new GameObjectPool<T>(assetKey, DefaultGameObjectPoolParams);
+            return new GameObjectPool(assetKey, DefaultGameObjectPoolParams);
+        }
+
+        internal static GameObjectPool CreateGameObjectFactoryInternal(GameObjectPoolDefinition definition)
+        {
+            return new GameObjectPool(definition);
         }
 
     }

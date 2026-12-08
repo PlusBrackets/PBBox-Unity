@@ -18,11 +18,12 @@ namespace PBBox.Core.Pooling.Unity
             IsActiveObjOnRent = true,
             IsUnactiveObjOnReturn = true,
             IsTrackActiveItemDestroy = false,
-            IsDestroyActiveItemsOnPoolDispose = false,
+            IsDestroyActiveItemsOnPoolDispose = true,
+            IsRecycleOldestWhenFull = false,
             InternalParams = new ObjectPoolParams
             {
                 InitialCapacity = 10,
-                MaxSize = 10000,
+                MaxSize = 1000,
                 IdleTimeoutSec = 600f,
                 ClockType = Clocks.ClockType.Default,
                 ExpriedMaxDestroyRatio = 0.3f,
@@ -42,6 +43,13 @@ namespace PBBox.Core.Pooling.Unity
         public bool IsTrackActiveItemDestroy;
         [Tooltip("是否在池释放时销毁所有活动的GameObject")]
         public bool IsDestroyActiveItemsOnPoolDispose;
+        /// <summary>
+        /// <para>当活跃借出数量达到 MaxSize 时，是否回收最早借出的实例再重新借出，需注意脚本引用该实例的使用方式</para>
+        /// <para>开启时会把 MaxSize 作为活跃对象的上限</para>
+        /// </summary>
+        [Tooltip("当活跃借出数量达到 MaxSize 时，Rent 会强制回收最早借出的实例再重新借出，需注意脚本引用该实例的使用方式" +
+        "\n开启后会把Maxsize作为活跃对象的上限")]
+        public bool IsRecycleOldestWhenFull;
 
         public ObjectPoolParams InternalParams;
 
@@ -51,6 +59,7 @@ namespace PBBox.Core.Pooling.Unity
             IsUnactiveObjOnReturn = other.IsUnactiveObjOnReturn;
             IsTrackActiveItemDestroy = other.IsTrackActiveItemDestroy;
             IsDestroyActiveItemsOnPoolDispose = other.IsDestroyActiveItemsOnPoolDispose;
+            IsRecycleOldestWhenFull = other.IsRecycleOldestWhenFull;
             InternalParams = other.InternalParams;
         }
     }
