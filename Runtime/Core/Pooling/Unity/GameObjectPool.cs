@@ -366,6 +366,7 @@ namespace PBBox.Core.Pooling.Unity
                 return;
             }
             IsDisposed = true;
+            ObjectPool.UnregisterAutoClearExpried(this);
             foreach (var kvp in _activeItems)
             {
                 if (_IsDestroyActiveItemsOnPoolDispose)

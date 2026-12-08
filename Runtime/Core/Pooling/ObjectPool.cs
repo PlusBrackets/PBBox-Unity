@@ -76,7 +76,7 @@ namespace PBBox.Core.Pooling
             _listMaxSize = poolParams.MaxSize - 1;
 
             _idleTimeout = poolParams.IdleTimeoutSec;
-            _clock = Clocks.GetClock(poolParams.ClockType);
+            _clock = Clocks.GetClock(poolParams.ClockType, Clocks.StopwatchCached);
 
             _expriedMaxDestroyCount = poolParams.ExpriedMaxDestroyCount;
             _expriedMaxDestroyRatio = poolParams.ExpriedMaxDestroyRatio > 0f ? poolParams.ExpriedMaxDestroyRatio : null;
@@ -126,7 +126,7 @@ namespace PBBox.Core.Pooling
 
         public ObjectPool<T> SetParams(ObjectPoolParams poolParams)
         {
-            SetTimeoutParam(poolParams.IdleTimeoutSec, Clocks.GetClock(poolParams.ClockType));
+            SetTimeoutParam(poolParams.IdleTimeoutSec, Clocks.GetClock(poolParams.ClockType, Clocks.StopwatchCached));
             SetExpriedMaxDestroyCount(poolParams.ExpriedMaxDestroyRatio, poolParams.ExpriedMaxDestroyCount);
             SetAutoClearExpried(poolParams.IsAutoClearExpried);
             return this;
