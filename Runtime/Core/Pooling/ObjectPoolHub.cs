@@ -130,8 +130,7 @@ namespace PBBox.Core.Pooling
             var pool = GetOrCreatePool<T>(key);
             if (pool != null)
             {
-                pool.Return(obj);
-                return true;
+                return pool.Return(obj);
             }
             return false;
         }

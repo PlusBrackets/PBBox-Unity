@@ -27,7 +27,10 @@ namespace PBBox.Core.Pooling
 
         public void Dispose()
         {
-            _pool?.Return(_obj);
+            if (_pool != null && !_pool.IsDisposed)
+            {
+                _pool.Return(_obj);
+            }
             _obj = null;
             _pool = null;
         }

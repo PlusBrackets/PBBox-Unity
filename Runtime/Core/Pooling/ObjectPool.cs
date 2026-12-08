@@ -257,24 +257,21 @@ namespace PBBox.Core.Pooling
 
         public void Clear()
         {
-            if (_onDestroy != null)
+            foreach (var entry in _pool)
             {
-                foreach (var entry in _pool)
+                if (entry.Item is IPoolHolder holder)
                 {
-                    if(entry.Item is IPoolHolder holder)
-                    {
-                        holder.BindPool(null, null);
-                    }
-                    _onDestroy.Invoke(entry.Item);
+                    holder.BindPool(null, null);
                 }
-                if (_cachedItem.IsValid)
+                _onDestroy?.Invoke(entry.Item);
+            }
+            if (_cachedItem.IsValid)
+            {
+                if (_cachedItem.Item is IPoolHolder holder)
                 {
-                    if(_cachedItem.Item is IPoolHolder holder)
-                    {
-                        holder.BindPool(null, null);
-                    }
-                    _onDestroy.Invoke(_cachedItem.Item);
+                    holder.BindPool(null, null);
                 }
+                _onDestroy?.Invoke(_cachedItem.Item);
             }
             _cachedItem = default;
             _pool.Clear();
@@ -303,7 +300,7 @@ namespace PBBox.Core.Pooling
             {
                 _pool.RemoveRange(0, destroyedCount);
             }
-            if (destroyedCount < maxDestroyCount && _cachedItem.IsValid && _cachedItem.IsExpired(now, _idleTimeout))
+            if (destroyedCount < maxDestroyCount && _pool.Count == 0 && _cachedItem.IsValid && _cachedItem.IsExpired(now, _idleTimeout))
             {
                 DestroyObj(_cachedItem.Item);
                 destroyedCount++;

@@ -213,7 +213,7 @@ namespace PBBox.Core.Pooling.Unity
 
         public async Task<PooledGameObject> RentAsync(CancellationToken cancellationToken)
         {
-            if (_isRecycleOldestWhenFull && ActiveCount >= _maxSize)
+            if (_isRecycleOldestWhenFull && ActiveCount >= _maxSize && !cancellationToken.IsCancellationRequested)
             {
                 var oldestEntry = _oldestActiveObject;
                 if (oldestEntry != null)

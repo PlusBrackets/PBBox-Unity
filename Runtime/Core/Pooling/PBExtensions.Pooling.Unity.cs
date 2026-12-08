@@ -112,7 +112,7 @@ namespace PBBox
         /// <summary>
         /// 使用assetKey.Path作为key
         /// </summary>
-        public static Task<PooledGO> RentGameObjectAsync<TKey>(this IPoolHub<string> hub, AssetKey assetKey, Func<AssetKey, IObjectPool<PooledGO>> createFunc = null, CancellationToken cancellationToken = default)
+        public static Task<PooledGO> RentGameObjectAsync(this IPoolHub<string> hub, AssetKey assetKey, Func<AssetKey, IObjectPool<PooledGO>> createFunc = null, CancellationToken cancellationToken = default)
             => RentGameObjectAsync(hub, assetKey.Path, assetKey, createFunc, cancellationToken);
 
 

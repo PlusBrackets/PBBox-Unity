@@ -35,14 +35,14 @@ namespace PBBox.Core.Pooling
             if (_createAsyncFunc != null)
             {
                 obj = await _createAsyncFunc(cancellationToken);
+                if (obj is IPoolHolder holder)
+                {
+                    holder.BindPool(this, obj);
+                }
             }
             else
             {
                 obj = CreateNewObj();
-            }
-            if (obj is IPoolHolder holder)
-            {
-                holder.BindPool(this, obj);
             }
             return obj;
         }
