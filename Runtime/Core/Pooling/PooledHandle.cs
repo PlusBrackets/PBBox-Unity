@@ -13,23 +13,42 @@ namespace PBBox.Core.Pooling
     public struct PooledHandle<T> : IDisposable where T: class
     {
         private T _obj;
-        private IObjectPool _pool;
+        private IObjectPool<T> _pool;
+        private int _version;
 
         public T Object => _obj;
-        public IObjectPool Pool => _pool;
+        public IObjectPool<T> Pool => _pool;
         public bool IsValid => _obj != null && _pool != null;
 
-        public PooledHandle(T obj, IObjectPool pool)
+        public PooledHandle(T obj, IObjectPool<T> pool)
         {
             _obj = obj;
             _pool = pool;
+            _version = obj is IPooledVersion pooledVersion ? pooledVersion.Version : 0;
+        }
+
+        public PooledHandle(T obj, IObjectPool<T> pool, int version)
+        {
+            _obj = obj;
+            _pool = pool;
+            _version = version;
         }
 
         public void Dispose()
         {
             if (_pool != null && !_pool.IsDisposed)
             {
-                _pool.Return(_obj);
+                if (_obj is IPooledVersion pooledVersion)
+                {
+                    if (pooledVersion.Version == _version)
+                    {
+                        _pool.Return(_obj);
+                    }
+                }
+                else
+                {
+                    _pool.Return(_obj);
+                }
             }
             _obj = null;
             _pool = null;
@@ -42,7 +61,7 @@ namespace PBBox.Core.Pooling
 
         public static implicit operator PooledHandle(PooledHandle<T> pooledObject)
         {
-            return new PooledHandle(pooledObject._obj, pooledObject._pool);
+            return new PooledHandle(pooledObject._obj, pooledObject._pool, pooledObject._version);
         }
     }
 
@@ -53,6 +72,7 @@ namespace PBBox.Core.Pooling
     {
         private object _obj;
         private IObjectPool _pool;
+        private int _version;
 
         public object Object => _obj;
         public IObjectPool Pool => _pool;
@@ -62,20 +82,41 @@ namespace PBBox.Core.Pooling
         {
             _obj = obj;
             _pool = pool;
+            _version = obj is IPooledVersion pooledVersion ? pooledVersion.Version : 0;
+        }
+
+        public PooledHandle(object obj, IObjectPool pool, int version)
+        {
+            _obj = obj;
+            _pool = pool;
+            _version = version;
         }
 
         public void Dispose()
         {
-            _pool?.Return(_obj);
+            if (_pool != null && !_pool.IsDisposed)
+            {
+                if (_obj is IPooledVersion pooledVersion)
+                {
+                    if (pooledVersion.Version == _version)
+                    {
+                        _pool.Return(_obj);
+                    }
+                }
+                else
+                {
+                    _pool.Return(_obj);
+                }
+            }
             _obj = null;
             _pool = null;
         }
 
         public PooledHandle<T> Convert<T>() where T : class
         {
-            if (_obj is T tObj)
+            if (_obj is T tObj && _pool is IObjectPool<T> tPool)
             {
-                return new PooledHandle<T>(tObj, _pool);
+                return new PooledHandle<T>(tObj, tPool, _version);
             }
             Log.Error($"Cannot convert object of type {_obj.GetType()} to type {typeof(T)}.", "PooledObject", Log.PBBoxLoggerName);
             return default;

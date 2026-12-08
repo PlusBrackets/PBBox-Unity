@@ -35,7 +35,7 @@ namespace PBBox.Core.Pooling
         public float IdleTimeout => _idleTimeout;
         public int ClearExpiredMaxDestroyCount
         {
-            get => (int)(_expriedMaxDestroyRatio.HasValue ? Math.Min(_expriedMaxDestroyRatio.Value * _pool.Count, _expriedMaxDestroyCount) : _expriedMaxDestroyCount);
+            get => (int)(_expriedMaxDestroyRatio.HasValue ? Math.Min(Math.Max(_expriedMaxDestroyRatio.Value * _pool.Count, 1), _expriedMaxDestroyCount) : _expriedMaxDestroyCount);
         }
         public int Count => _pool.Count + (_cachedItem.IsValid ? 1 : 0);
 
@@ -167,14 +167,21 @@ namespace PBBox.Core.Pooling
             {
                 if (!_cachedItem.IsValid)
                 {
-                    _cachedItem = new(CreateNewObj(), _clock.Now);
-                    count--;
+                    var obj = CreateNewObj();
+                    if (!ReturnOrDestroy(obj))
+                    {
+                        return createdCount;
+                    }
                     createdCount++;
+                    count--;
                 }
                 for (int i = 0; i < count && _pool.Count < _listMaxSize; i++)
                 {
-                    var entry = new Entry(CreateNewObj(), _clock.Now);
-                    _pool.Add(entry);
+                    var obj = CreateNewObj();
+                    if (!ReturnOrDestroy(obj))
+                    {
+                        break;
+                    }
                     createdCount++;
                 }
             }
@@ -211,17 +218,21 @@ namespace PBBox.Core.Pooling
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Return(T obj)
         {
+            if (obj is IPooledVersion pooledVersion)
+            {
+                pooledVersion.IncrementVersion();
+            }
             if (obj is IPoolReturnHandler handler)
             {
                 handler.OnReturnToPool();
             }
             _onReturn?.Invoke(obj);
-            ReturnInternal(obj);
+            ReturnOrDestroy(obj);
             return true;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void ReturnInternal(T obj)
+        private bool ReturnOrDestroy(T obj)
         {
             if (!_cachedItem.IsValid)
             {
@@ -237,7 +248,9 @@ namespace PBBox.Core.Pooling
 #if UNITY_EDITOR || PB_TEST_LOG
                 Log.Warning($"Object pool reached max size of {_listMaxSize + 1}. Object will not be added to the pool<{typeof(T).Name}>.", nameof(ObjectPool<T>), Log.PBBoxLoggerName);
 #endif
+                return false;
             }
+            return true;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

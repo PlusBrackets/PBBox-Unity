@@ -125,6 +125,7 @@ namespace PBBox.Core.Pooling
         /// <summary>
         /// 修剪所有过期的对象池中的对象。
         /// </summary>
+        /// <param name="maxDestroyCount">每个池清理完毕后检查的累计数量，小于等于0表示不限制；实际清理数可能超过该值。</param>
         public static int ClearAllExpired(int maxDestroyCount = 0)
         {
             int totalDestroyed = 0;

@@ -27,7 +27,7 @@ namespace PBBox.Core.Pooling
 
         private async Task<T> CreateNewObjAsync(CancellationToken cancellationToken)
         {
-            if(cancellationToken.IsCancellationRequested)
+            if (cancellationToken.IsCancellationRequested)
             {
                 return null;
             }
@@ -35,6 +35,14 @@ namespace PBBox.Core.Pooling
             if (_createAsyncFunc != null)
             {
                 obj = await _createAsyncFunc(cancellationToken);
+                if (IsDisposed)
+                {
+                    if (obj != null)
+                    {
+                        DestroyObj(obj);
+                    }
+                    return null;
+                }
                 if (obj is IPoolHolder holder)
                 {
                     holder.BindPool(this, obj);
@@ -55,24 +63,24 @@ namespace PBBox.Core.Pooling
                 if (!_cachedItem.IsValid && !cancellationToken.IsCancellationRequested)
                 {
                     var obj = await CreateNewObjAsync(cancellationToken);
-                    if (obj != null)
+                    if (obj == null || !ReturnOrDestroy(obj))
                     {
-                        _cachedItem = new Entry(obj, _clock.Now);
-                        count--;
-                        createdCount++;
+                        // 如果返回失败，说明池已满，已销毁对象
+                        return createdCount;
                     }
+                    createdCount++;
+                    count--;
                 }
                 if (!cancellationToken.IsCancellationRequested)
                 {
                     for (int i = 0; i < count && _pool.Count < _listMaxSize; i++)
                     {
                         var obj = await CreateNewObjAsync(cancellationToken);
-                        if (obj != null)
+                        if (obj == null || !ReturnOrDestroy(obj))
                         {
-                            var entry = new Entry(obj, _clock.Now);
-                            _pool.Add(entry);
-                            createdCount++;
+                            break;
                         }
+                        createdCount++;
                         if (cancellationToken.IsCancellationRequested)
                         {
                             break;
@@ -104,12 +112,13 @@ namespace PBBox.Core.Pooling
             else
             {
                 obj = await CreateNewObjAsync(cancellationToken);
-                if (cancellationToken.IsCancellationRequested)
+                if (obj == null)
                 {
-                    if (obj != null)
-                    {
-                        ReturnInternal(obj);
-                    }
+                    return null;
+                }
+                else if (cancellationToken.IsCancellationRequested)
+                {
+                    ReturnOrDestroy(obj);
                     return null;
                 }
             }

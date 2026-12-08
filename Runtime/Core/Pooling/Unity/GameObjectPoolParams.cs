@@ -45,10 +45,10 @@ namespace PBBox.Core.Pooling.Unity
         public bool IsDestroyActiveItemsOnPoolDispose;
         /// <summary>
         /// <para>当活跃借出数量达到 MaxSize 时，是否回收最早借出的实例再重新借出，需注意脚本引用该实例的使用方式</para>
-        /// <para>开启时会把 MaxSize 作为活跃对象的上限</para>
+        /// <para>MaxSize 不是严格的活跃对象上限，并发异步租用可能超过该值，调用方需自行控制</para>
         /// </summary>
         [Tooltip("当活跃借出数量达到 MaxSize 时，Rent 会强制回收最早借出的实例再重新借出，需注意脚本引用该实例的使用方式" +
-        "\n开启后会把Maxsize作为活跃对象的上限")]
+        "\nMaxSize不是严格的活跃对象上限，并发异步租用可能超过该值，调用方需自行控制")]
         public bool IsRecycleOldestWhenFull;
 
         public ObjectPoolParams InternalParams;

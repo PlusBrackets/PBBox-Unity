@@ -8,13 +8,13 @@ using UnityEngine;
 
 namespace PBBox.Core.Pooling.Unity
 {
-    public sealed class PooledGameObject
+    public sealed class PooledGameObject:IPooledVersion
     {
         private EventSubscription _onDestroySubscription;
 
         public GameObject GameObject { get; private set; }
         public IPooledGameObjectHandler Handler { get; private set; }
-        public int Version { get; internal set; }
+        public int Version { get; private set; } = 0;
 
         internal PooledGameObject Previous;
         internal PooledGameObject Next;
@@ -40,6 +40,11 @@ namespace PBBox.Core.Pooling.Unity
             }
             GameObject = null;
             Handler = null;
+            Version++;
+        }
+
+        void IPooledVersion.IncrementVersion()
+        {
             Version++;
         }
     }

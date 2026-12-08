@@ -9,6 +9,12 @@ using PBBox.Core.Timing;
 
 namespace PBBox.Core.Pooling
 {
+    public interface IPooledVersion
+    {
+        int Version { get; }
+        void IncrementVersion();
+    }
+
     /// <summary>
     /// 对象池持有者接口，一般用于池中对象创建时反向持有对象池的引用
     /// </summary>
@@ -74,6 +80,9 @@ namespace PBBox.Core.Pooling
         /// 获取对象，若对象池为空则会异步创建一个新对象，创建成功但被取消时，创建的对象会返回池中
         /// </summary>
         Task<T> RentAsync(CancellationToken cancellationToken);
+        /// <summary>
+        /// 将对象归还到对象池中，若不是该池的对象则返回 false
+        /// </summary>
         bool Return(T obj);
     }
 
@@ -90,12 +99,10 @@ namespace PBBox.Core.Pooling
         /// <summary>
         /// 预创建指定数量的对象
         /// </summary>
-        /// <param name="count"></param>
         int PreCreate(int count);
         /// <summary>
-        /// 将对象归还到对象池中
+        /// 将对象归还到对象池中，若不是该池的对象则返回 false
         /// </summary>
-        /// <param name="obj"></param>
         bool Return(object obj);
         /// <summary>
         /// 清空对象池中的所有对象

@@ -182,17 +182,21 @@ namespace PBBox.Core.Pooling.Unity
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public PooledGameObject Rent()
         {
-            if(_isRecycleOldestWhenFull && ActiveCount >= _maxSize)
+            if (_isRecycleOldestWhenFull && ActiveCount >= _maxSize)
             {
-                var oldestEntry = _oldestActiveObject;
-                if (oldestEntry != null)
+                if (_oldestActiveObject != null)
                 {
-                    Return(oldestEntry.GameObject);
+                    Return(_oldestActiveObject.GameObject);
+                }
+                else
+                {
+                    throw new InvalidOperationException("No oldest active object to recycle, but active count is full.");
                 }
             }
             var entry = _pool.Rent();
             if (entry.GameObject == null)
             {
+                // 保险起见，尝试从池中重新获取有效的 GameObject
                 Log.Warning($"Rented entry has null GameObject, attempting to retry.", $"GameObjectPool", Log.PBBoxLoggerName);
                 int tryCount = _pool.Count + 1;
                 for (int i = 0; i < tryCount; i++)
@@ -208,24 +212,26 @@ namespace PBBox.Core.Pooling.Unity
                     throw new InvalidOperationException("Failed to rent a valid GameObject after multiple attempts.");
                 }
             }
-            return RentPostProcess(entry);
+            return RentInternal(entry);
         }
 
         public async Task<PooledGameObject> RentAsync(CancellationToken cancellationToken)
         {
             if (_isRecycleOldestWhenFull && ActiveCount >= _maxSize && !cancellationToken.IsCancellationRequested)
             {
-                var oldestEntry = _oldestActiveObject;
-                if (oldestEntry != null)
+                if (_oldestActiveObject != null)
                 {
-                    Return(oldestEntry.GameObject);
+                    Return(_oldestActiveObject.GameObject);
+                }
+                else
+                {
+                    throw new InvalidOperationException("No oldest active object to recycle, but active count is full.");
                 }
             }
             var entry = await _pool.RentAsync(cancellationToken);
-            if (cancellationToken.IsCancellationRequested || entry == null)
+            if (entry == null || cancellationToken.IsCancellationRequested)
             {
-                //成功获取但已取消，归还对象到池中
-                if (entry?.GameObject != null)
+                if(entry?.GameObject != null)
                 {
                     _pool.Return(entry);
                 }
@@ -238,9 +244,9 @@ namespace PBBox.Core.Pooling.Unity
                 for (int i = 0; i < tryCount; i++)
                 {
                     entry = await _pool.RentAsync(cancellationToken);
-                    if (cancellationToken.IsCancellationRequested || entry == null)
+                    if (entry == null || cancellationToken.IsCancellationRequested)
                     {
-                        if (entry?.GameObject != null)
+                        if(entry?.GameObject != null)
                         {
                             _pool.Return(entry);
                         }
@@ -256,11 +262,11 @@ namespace PBBox.Core.Pooling.Unity
                     throw new InvalidOperationException("Failed to rent a valid GameObject after multiple attempts.");
                 }
             }
-            return RentPostProcess(entry);
+            return RentInternal(entry);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private PooledGameObject RentPostProcess(PooledGameObject entry)
+        private PooledGameObject RentInternal(PooledGameObject entry)
         {
             bool? isActiveObjOnRent = null;
             if (entry.Handler.NullIfDestroyed() != null)
@@ -302,7 +308,6 @@ namespace PBBox.Core.Pooling.Unity
                     returnHandler.OnReturnToPool();
                 }
             }
-            entry.Version++;
             if ((isUnactiveObjOnReturn ?? _isUnactiveObjOnReturn) && entry.GameObject.activeSelf)
             {
                 entry.GameObject.SetActive(false);
