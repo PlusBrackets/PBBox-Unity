@@ -23,7 +23,7 @@ namespace PBBox.Core.Pooling
         /// <summary>
         /// 获取指定类型的对象池，如果对象池不存在则使用指定的工厂方法创建对象池
         /// </summary>
-        IObjectPool<T> GetOrCreatePool<T>(TKey key, T template, Func<T, IObjectPool<T>> createPoolFunc = null) where T : class;
+        IObjectPool<T> GetOrCreatePool<T, T2>(TKey key, T2 template, Func<T2, IObjectPool<T>> createPoolFunc = null) where T : class;
         /// <summary>
         /// 从对象池中获取一个对象，如果对象池不存在则使用指定的工厂方法创建对象池
         /// </summary>
@@ -31,7 +31,7 @@ namespace PBBox.Core.Pooling
         /// <summary>
         /// 从对象池中获取一个对象，如果对象池不存在则使用指定的工厂方法创建对象池
         /// </summary>
-        T Rent<T>(TKey key, T template, Func<T, IObjectPool<T>> createPoolFunc = null) where T : class;
+        T Rent<T, T2>(TKey key, T2 template, Func<T2, IObjectPool<T>> createPoolFunc = null) where T : class;
         /// <summary>
         /// 将对象返回到对象池中
         /// </summary>aram>
@@ -40,10 +40,6 @@ namespace PBBox.Core.Pooling
         /// 清理所有对象池，但保留对象池本身
         /// </summary>
         void ClearPools();
-        /// <summary>
-        /// 清理指定键的对象池
-        /// </summary>
-        void ClearPool(TKey key);
         /// <summary>
         /// 释放所有对象池
         /// </summary>

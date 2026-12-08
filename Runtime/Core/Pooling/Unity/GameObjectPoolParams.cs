@@ -19,8 +19,18 @@ namespace PBBox.Core.Pooling.Unity
             IsUnactiveObjOnReturn = true,
             IsTrackActiveItemDestroy = false,
             IsDestroyActiveItemsOnPoolDispose = false,
-            InternalParams = ObjectPoolParams.Default
+            InternalParams = new ObjectPoolParams
+            {
+                InitialCapacity = 10,
+                MaxSize = 10000,
+                IdleTimeoutSec = 600f,
+                ClockType = Clocks.ClockType.Default,
+                ExpriedMaxDestroyRatio = 0.3f,
+                ExpriedMaxDestroyCount = 60,
+                IsAutoClearExpried = false,
+            }
         };
+        
         [Tooltip("是否在租用对象时激活GameObject")]
         public bool IsActiveObjOnRent;
         [Tooltip("是否在归还对象时将GameObject设为非激活状态")]

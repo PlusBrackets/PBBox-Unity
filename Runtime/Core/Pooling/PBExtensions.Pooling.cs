@@ -13,6 +13,23 @@ namespace PBBox
     //对象池的一些拓展方法
     public static partial class PBExtensions
     {
+        /// <summary>
+        /// 设置对象池是否自动清理超时对象
+        /// </summary>
+        /// <param name="pool"></param>
+        /// <param name="enable"></param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void SetAutoClearExpried(this ITimeoutCleanupPool pool, bool enable)
+        {
+            if (enable)
+            {
+                ObjectPool.RegisterAutoClearExpried(pool);
+            }
+            else
+            {
+                ObjectPool.UnregisterAutoClearExpried(pool);
+            }
+        }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledObject Rent<T>(this IObjectPool<T> pool, out T obj) where T : class
@@ -35,9 +52,9 @@ namespace PBBox
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static PooledObject Rent<T>(this IPoolManager manager, object key, out T obj, Func<IObjectPool<T>> createPoolFunc = null) where T : class
+        public static PooledObject Rent<T, TKey>(this IPoolHub<TKey> hub, TKey key, out T obj, Func<IObjectPool<T>> createPoolFunc = null) where T : class
         {
-            var pool = manager.GetOrCreatePool<T>(key, createPoolFunc);
+            var pool = hub.GetOrCreatePool<T>(key, createPoolFunc);
             if (pool != null)
             {
                 obj = pool.Rent();
@@ -48,82 +65,102 @@ namespace PBBox
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static PooledObject Rent<T>(this IPoolManager manager, int key, out T obj, Func<IObjectPool<T>> createPoolFunc = null) where T : class
+        public static T RentGeneric<T>(this IPoolManager manager) where T : class, new()
         {
-            var pool = manager.GetOrCreatePool<T>(key, createPoolFunc);
-            if (pool != null)
-            {
-                obj = pool.Rent();
-                return new PooledObject(obj, pool);
-            }
-            obj = null;
-            return default;
+            return manager.Rent(ObjectPool.CreateGenericFactoryInternal<T>);
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static T RentGeneric<T>(this IPoolManager manager) where T : class, new()
+        public static T RentGeneric<T, TKey>(this IPoolHub<TKey> hub, TKey key) where T : class, new()
         {
-            return manager.Rent<T>(ObjectPool.CreateGenericFactoryInternal<T>);
+            return hub.Rent(key, ObjectPool.CreateGenericFactoryInternal<T>);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledObject RentGeneric<T>(this IPoolManager manager, out T obj) where T : class, new()
         {
-            return manager.Rent<T>(out obj, ObjectPool.CreateGenericFactoryInternal<T>);
+            return manager.Rent(out obj, ObjectPool.CreateGenericFactoryInternal<T>);
         }
+
+        public static PooledObject RentGeneric<T, TKey>(this IPoolHub<TKey> hub, TKey key, out T obj) where T : class, new()
+        {
+            return hub.Rent(key, out obj, ObjectPool.CreateGenericFactoryInternal<T>);
+        }
+
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static List<T> RentList<T>(this IPoolManager manager)
         {
-            return manager.Rent<List<T>>(ObjectPool.CreateCollectionFactoryInternal<List<T>, T>);
+            return manager.Rent(ObjectPool.CreateCollectionFactoryInternal<List<T>, T>);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static List<T> RentList<T, TKey>(this IPoolHub<TKey> hub, TKey key)
+        {
+            return hub.Rent(key, ObjectPool.CreateCollectionFactoryInternal<List<T>, T>);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledObject RentList<T>(this IPoolManager manager, out List<T> obj)
         {
-            return manager.Rent<List<T>>(out obj, ObjectPool.CreateCollectionFactoryInternal<List<T>, T>);
+            return manager.Rent(out obj, ObjectPool.CreateCollectionFactoryInternal<List<T>, T>);
         }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static PooledObject RentList<T, TKey>(this IPoolHub<TKey> hub, TKey key, out List<T> obj)
+        {
+            return hub.Rent(key, out obj, ObjectPool.CreateCollectionFactoryInternal<List<T>, T>);
+        }
+
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static HashSet<T> RentHashSet<T>(this IPoolManager manager)
         {
-            return manager.Rent<HashSet<T>>(ObjectPool.CreateCollectionFactoryInternal<HashSet<T>, T>);
+            return manager.Rent(ObjectPool.CreateCollectionFactoryInternal<HashSet<T>, T>);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static HashSet<T> RentHashSet<T, TKey>(this IPoolHub<TKey> hub, TKey key)
+        {
+            return hub.Rent(key, ObjectPool.CreateCollectionFactoryInternal<HashSet<T>, T>);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledObject RentHashSet<T>(this IPoolManager manager, out HashSet<T> obj)
         {
-            return manager.Rent<HashSet<T>>(out obj, ObjectPool.CreateCollectionFactoryInternal<HashSet<T>, T>);
+            return manager.Rent(out obj, ObjectPool.CreateCollectionFactoryInternal<HashSet<T>, T>);
         }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static PooledObject RentHashSet<T, TKey>(this IPoolHub<TKey> hub, TKey key, out HashSet<T> obj)
+        {
+            return hub.Rent(key, out obj, ObjectPool.CreateCollectionFactoryInternal<HashSet<T>, T>);
+        }
+
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Dictionary<TKey, TValue> RentDictionary<TKey, TValue>(this IPoolManager manager)
         {
-            return manager.Rent<Dictionary<TKey, TValue>>(ObjectPool.CreateCollectionFactoryInternal<Dictionary<TKey, TValue>, KeyValuePair<TKey, TValue>>);
+            return manager.Rent(ObjectPool.CreateCollectionFactoryInternal<Dictionary<TKey, TValue>, KeyValuePair<TKey, TValue>>);
+        }
+        
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Dictionary<TKey, TValue> RentDictionary<TKey, TValue, TKeyHub>(this IPoolHub<TKeyHub> hub, TKeyHub key)
+        {
+            return hub.Rent(key, ObjectPool.CreateCollectionFactoryInternal<Dictionary<TKey, TValue>, KeyValuePair<TKey, TValue>>);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledObject RentDictionary<TKey, TValue>(this IPoolManager manager, out Dictionary<TKey, TValue> obj)
         {
-            return manager.Rent<Dictionary<TKey, TValue>>(out obj, ObjectPool.CreateCollectionFactoryInternal<Dictionary<TKey, TValue>, KeyValuePair<TKey, TValue>>);
+            return manager.Rent(out obj, ObjectPool.CreateCollectionFactoryInternal<Dictionary<TKey, TValue>, KeyValuePair<TKey, TValue>>);
         }
 
-        /// <summary>
-        /// 设置对象池是否自动清理超时对象
-        /// </summary>
-        /// <param name="pool"></param>
-        /// <param name="enable"></param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void SetAutoClearExpried(this ITimeoutCleanupPool pool, bool enable)
+        public static PooledObject RentDictionary<TKey, TValue, TKeyHub>(this IPoolHub<TKeyHub> hub, TKeyHub key, out Dictionary<TKey, TValue> obj)
         {
-            if (enable)
-            {
-                ObjectPool.RegisterAutoClearExpried(pool);
-            }
-            else
-            {
-                ObjectPool.UnregisterAutoClearExpried(pool);
-            }
+            return hub.Rent(key, out obj, ObjectPool.CreateCollectionFactoryInternal<Dictionary<TKey, TValue>, KeyValuePair<TKey, TValue>>);
         }
+
     }
 }
