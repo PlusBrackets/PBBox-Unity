@@ -16,7 +16,7 @@ namespace PBBox.Core.Values
     [Sirenix.OdinInspector.InlineProperty]
 #endif
     [Serializable]
-    public sealed class BindableValue<T> : IPoolReturnHandler, IEventSubject, IEventPublisher, IValueHolder
+    public sealed class BindableValue<T>: IEventSubject, IEventPublisher, IValueHolder
     {
 
 #if ODIN_INSPECTOR
@@ -54,6 +54,7 @@ namespace PBBox.Core.Values
 
         public Type ValueType => typeof(T);
 
+        public int Version => throw new NotImplementedException();
 
         public BindableValue() { }
 
@@ -179,8 +180,10 @@ namespace PBBox.Core.Values
             }
         }
 
-
-        void IPoolReturnHandler.OnReturnToPool()
+        /// <summary>
+        /// 重置绑定值，将其值设为默认值并清空所有订阅的事件
+        /// </summary>
+        public void Reset()
         {
             _value = default;
             _onChangedNoParam = null;

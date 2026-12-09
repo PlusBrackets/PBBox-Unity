@@ -3,12 +3,13 @@
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
+using System.Runtime.CompilerServices;
 using PBBox.Core.Events;
 using UnityEngine;
 
 namespace PBBox.Core.Pooling.Unity
 {
-    public sealed class PooledGameObject:IPooledVersion
+    public sealed class PooledGameObject : IPoolReturnHandler
     {
         private EventSubscription _onDestroySubscription;
 
@@ -22,9 +23,19 @@ namespace PBBox.Core.Pooling.Unity
         public PooledGameObject(GameObject go)
         {
             GameObject = go;
-            Handler = go.GetComponent<IPooledGameObjectHandler>();
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public IPooledGameObjectHandler CacheHandler()
+        {
+            if (Handler == null)
+            {
+                Handler = GameObject.GetComponent<IPooledGameObjectHandler>();
+            }
+            return Handler;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void SubscribeOnDestroyInternal(Action<GameObject> onDestroy)
         {
             _onDestroySubscription = GameObject.OnDestroyedEvent().Subscribe(onDestroy);
@@ -43,7 +54,7 @@ namespace PBBox.Core.Pooling.Unity
             Version++;
         }
 
-        void IPooledVersion.IncrementVersion()
+        void IPoolReturnHandler.OnReturnToPool()
         {
             Version++;
         }

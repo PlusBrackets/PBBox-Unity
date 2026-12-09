@@ -28,6 +28,8 @@ namespace PBBox.Core.Events
         protected abstract IEventSubject Subject { get; }
         protected abstract string LogTag { get; }
 
+        public int Version { get; private set; } = 0;
+
         public EventSubjectBase()
         {
         }
@@ -105,6 +107,7 @@ namespace PBBox.Core.Events
         void IPoolReturnHandler.OnReturnToPool()
         {
             OnReturnToPool();
+            Version++;
         }
 
         protected virtual void OnReturnToPool()

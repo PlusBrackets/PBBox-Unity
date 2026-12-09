@@ -4,6 +4,7 @@
  --------------------------------------------------------*/
 #if UNITY_5_3_OR_NEWER
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using PBBox.Core.Events;
@@ -17,6 +18,7 @@ namespace PBBox.Core.Pooling.Unity
         private PooledGameObject _oldestActiveObject;
         private PooledGameObject _newestActiveObject;
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void AddEntryToLastLinked(PooledGameObject entry)
         {
             if (_newestActiveObject != null)
@@ -31,6 +33,7 @@ namespace PBBox.Core.Pooling.Unity
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void RemoveEntryFromLinked(PooledGameObject entry)
         {
             if (_oldestActiveObject == entry)
@@ -53,6 +56,7 @@ namespace PBBox.Core.Pooling.Unity
             entry.Next = null;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private PooledGameObject CreateEntry()
         {
             var prefab = _prefab != null ? _prefab : _prefab = _prefabHandle?.GetOrLoad();
@@ -84,16 +88,21 @@ namespace PBBox.Core.Pooling.Unity
             return null;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private PooledGameObject CreateEntryInternal(GameObject obj)
         {
             obj.SetActive(false);
             var entry = new PooledGameObject(obj);
-            entry.Handler?.OnCreateAsPoolable();
-            if (entry.Handler is IPoolHolder poolHolder)
-            {
-                poolHolder.BindPool(this, entry);
-            }
             _onCreate?.Invoke(entry);
+            var handler = entry.CacheHandler();
+            if (handler != null)
+            {
+                handler.OnCreateAsPoolable();
+                if (handler is IPoolHolder poolHolder)
+                {
+                    poolHolder.BindPool(this, entry);
+                }
+            }
             if (_isTrackActiveItemDestroy)
             {
                 entry.SubscribeOnDestroyInternal(OnItemDestory);

@@ -9,11 +9,6 @@ using PBBox.Core.Timing;
 
 namespace PBBox.Core.Pooling
 {
-    public interface IPooledVersion
-    {
-        int Version { get; }
-        void IncrementVersion();
-    }
 
     /// <summary>
     /// 对象池持有者接口，一般用于池中对象创建时反向持有对象池的引用
@@ -44,6 +39,10 @@ namespace PBBox.Core.Pooling
     /// </summary>
     public interface IPoolReturnHandler
     {
+        /// <summary>
+        /// 当前对象版本，入池应自增
+        /// </summary>
+        int Version { get; }
         /// <summary>
         /// 当对象被归还到对象池中时调用
         /// </summary>

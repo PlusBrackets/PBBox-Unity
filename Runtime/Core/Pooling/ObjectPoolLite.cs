@@ -36,13 +36,16 @@ namespace PBBox.Core.Pooling
 
         public void Clear(Action<T> onClear)
         {
-            foreach(var item in _pool)
+            if (onClear != null)
             {
-                onClear?.Invoke(item);
-            }
-            if (_cachedItem != null)
-            {
-                onClear?.Invoke(_cachedItem);
+                foreach (var item in _pool)
+                {
+                    onClear.Invoke(item);
+                }
+                if (_cachedItem != null)
+                {
+                    onClear.Invoke(_cachedItem);
+                }
             }
             _pool.Clear();
             _cachedItem = null;
@@ -66,13 +69,10 @@ namespace PBBox.Core.Pooling
                 int removeStartIndex = Math.Max(0, _pool.Count - count);
                 removedCount = _pool.Count - removeStartIndex;
                 _pool.RemoveRange(removeStartIndex, removedCount);
-                if (removedCount < count)
+                if (removedCount < count && _cachedItem != null)
                 {
-                    if (_cachedItem != null)
-                    {
-                        _cachedItem = null;
-                        removedCount++;
-                    }
+                    _cachedItem = null;
+                    removedCount++;
                 }
             }
             else
@@ -138,6 +138,9 @@ namespace PBBox.Core.Pooling
             return true;
         }
 
+        /// <summary>
+        /// 尝试将对象返回到对象池，如果池已满则返回false
+        /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool TryReturn(T obj)
         {

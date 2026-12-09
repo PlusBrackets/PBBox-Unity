@@ -24,7 +24,7 @@ namespace PBBox.Core.Pooling
         {
             _obj = obj;
             _pool = pool;
-            _version = obj is IPooledVersion pooledVersion ? pooledVersion.Version : 0;
+            _version = obj is IPoolReturnHandler pooledVersion ? pooledVersion.Version : 0;
         }
 
         public PooledHandle(T obj, IObjectPool<T> pool, int version)
@@ -38,7 +38,7 @@ namespace PBBox.Core.Pooling
         {
             if (_pool != null && !_pool.IsDisposed)
             {
-                if (_obj is IPooledVersion pooledVersion)
+                if (_obj is IPoolReturnHandler pooledVersion)
                 {
                     if (pooledVersion.Version == _version)
                     {
@@ -82,7 +82,7 @@ namespace PBBox.Core.Pooling
         {
             _obj = obj;
             _pool = pool;
-            _version = obj is IPooledVersion pooledVersion ? pooledVersion.Version : 0;
+            _version = obj is IPoolReturnHandler pooledVersion ? pooledVersion.Version : 0;
         }
 
         public PooledHandle(object obj, IObjectPool pool, int version)
@@ -96,9 +96,9 @@ namespace PBBox.Core.Pooling
         {
             if (_pool != null && !_pool.IsDisposed)
             {
-                if (_obj is IPooledVersion pooledVersion)
+                if (_obj is IPoolReturnHandler handler)
                 {
-                    if (pooledVersion.Version == _version)
+                    if (handler.Version == _version)
                     {
                         _pool.Return(_obj);
                     }

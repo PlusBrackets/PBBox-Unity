@@ -182,7 +182,7 @@ namespace PBBox.Core.Pooling.Unity
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public PooledGameObject Rent()
         {
-            if (_isRecycleOldestWhenFull && ActiveCount >= _maxSize)
+            if (_isRecycleOldestWhenFull && _activeItems.Count >= _maxSize)
             {
                 if (_oldestActiveObject != null)
                 {
@@ -217,7 +217,7 @@ namespace PBBox.Core.Pooling.Unity
 
         public async Task<PooledGameObject> RentAsync(CancellationToken cancellationToken)
         {
-            if (_isRecycleOldestWhenFull && ActiveCount >= _maxSize && !cancellationToken.IsCancellationRequested)
+            if (_isRecycleOldestWhenFull && _activeItems.Count >= _maxSize && !cancellationToken.IsCancellationRequested)
             {
                 if (_oldestActiveObject != null)
                 {
@@ -229,9 +229,13 @@ namespace PBBox.Core.Pooling.Unity
                 }
             }
             var entry = await _pool.RentAsync(cancellationToken);
-            if (entry == null || cancellationToken.IsCancellationRequested)
+            if (entry == null)
             {
-                if(entry?.GameObject != null)
+                return null;
+            }
+            else if (cancellationToken.IsCancellationRequested)
+            {
+                if (entry.GameObject != null)
                 {
                     _pool.Return(entry);
                 }
@@ -244,9 +248,13 @@ namespace PBBox.Core.Pooling.Unity
                 for (int i = 0; i < tryCount; i++)
                 {
                     entry = await _pool.RentAsync(cancellationToken);
-                    if (entry == null || cancellationToken.IsCancellationRequested)
+                    if (entry == null)
                     {
-                        if(entry?.GameObject != null)
+                        return null;
+                    }
+                    else if (cancellationToken.IsCancellationRequested)
+                    {
+                        if (entry.GameObject != null)
                         {
                             _pool.Return(entry);
                         }
@@ -268,20 +276,21 @@ namespace PBBox.Core.Pooling.Unity
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private PooledGameObject RentInternal(PooledGameObject entry)
         {
-            bool? isActiveObjOnRent = null;
-            if (entry.Handler.NullIfDestroyed() != null)
+            bool isActiveObjOnRent = _isActiveObjOnRent;
+            if (entry.Handler != null)
             {
-                isActiveObjOnRent = entry.Handler.IsActiveObjOnRentOverride;
+                isActiveObjOnRent = entry.Handler.IsActiveObjOnRentOverride ?? _isActiveObjOnRent;
                 if (entry.Handler is IPoolRentHandler rentHandler)
                 {
                     rentHandler.OnRentFromPool();
                 }
             }
-            _activeItems.Add(entry.GameObject, entry);
+            var go = entry.GameObject;
+            _activeItems.Add(go, entry);
             AddEntryToLastLinked(entry);
-            if ((isActiveObjOnRent ?? _isActiveObjOnRent) && entry.GameObject.activeSelf == false)
+            if (isActiveObjOnRent && go.activeSelf == false)
             {
-                entry.GameObject.SetActive(true);
+                go.SetActive(true);
             }
             return entry;
         }
@@ -299,20 +308,21 @@ namespace PBBox.Core.Pooling.Unity
                 return false;
             }
             RemoveEntryFromLinked(entry);
-            bool? isUnactiveObjOnReturn = null;
+            bool isUnactiveObjOnReturn = _isUnactiveObjOnReturn;
             if (entry.Handler.NullIfDestroyed() != null)
             {
-                isUnactiveObjOnReturn = entry.Handler.IsUnactiveObjOnReturn;
+                isUnactiveObjOnReturn = entry.Handler.IsUnactiveObjOnReturn ?? _isUnactiveObjOnReturn;
                 if (entry.Handler is IPoolReturnHandler returnHandler)
                 {
                     returnHandler.OnReturnToPool();
                 }
             }
-            if ((isUnactiveObjOnReturn ?? _isUnactiveObjOnReturn) && entry.GameObject.activeSelf)
+            var go = entry.GameObject;
+            if (isUnactiveObjOnReturn && go.activeSelf)
             {
-                entry.GameObject.SetActive(false);
+                go.SetActive(false);
             }
-            entry.GameObject.transform.SetParent(_idleRoot);
+            go.transform.SetParent(_idleRoot);
             return _pool.Return(entry);
         }
 

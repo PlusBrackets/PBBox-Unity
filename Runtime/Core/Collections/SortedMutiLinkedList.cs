@@ -47,6 +47,7 @@ namespace PBBox.Core.Collections
 
         public int Count => m_List.Count;
         public int GroupCount => m_SortedGroupList.Count;
+        public int Version { get; private set; } = 0;
 
         public SortedMutiLinkedList()
         {
@@ -329,6 +330,7 @@ namespace PBBox.Core.Collections
         void IPoolReturnHandler.OnReturnToPool()
         {
             Clear();
+            Version++;
         }
 
         [StructLayout(LayoutKind.Auto)]

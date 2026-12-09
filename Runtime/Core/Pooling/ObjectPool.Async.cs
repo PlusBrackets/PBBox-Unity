@@ -60,7 +60,7 @@ namespace PBBox.Core.Pooling
             int createdCount = 0;
             if (count > 0)
             {
-                if (!_cachedItem.IsValid && !cancellationToken.IsCancellationRequested)
+                if (_cachedItem.Item != null && !cancellationToken.IsCancellationRequested)
                 {
                     var obj = await CreateNewObjAsync(cancellationToken);
                     if (obj == null || !ReturnOrDestroy(obj))
@@ -98,7 +98,7 @@ namespace PBBox.Core.Pooling
                 return null;
             }
             T obj;
-            if (_cachedItem.IsValid)
+            if (_cachedItem.Item != null)
             {
                 obj = _cachedItem.Item;
                 _cachedItem = default;

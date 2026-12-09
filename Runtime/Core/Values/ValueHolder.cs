@@ -63,6 +63,8 @@ namespace PBBox.Core.Values
 
         public Type ValueType => typeof(T);
 
+        public int Version { get; private set; } = 0;
+
         public ValueHolder() { }
 
         public ValueHolder(T value)
@@ -94,6 +96,7 @@ namespace PBBox.Core.Values
         void IPoolReturnHandler.OnReturnToPool()
         {
             _value = default(T);
+            Version++;
         }
 
         public override string ToString()

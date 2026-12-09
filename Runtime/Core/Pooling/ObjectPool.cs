@@ -37,7 +37,7 @@ namespace PBBox.Core.Pooling
         {
             get => (int)(_expriedMaxDestroyRatio.HasValue ? Math.Min(Math.Max(_expriedMaxDestroyRatio.Value * _pool.Count, 1), _expriedMaxDestroyCount) : _expriedMaxDestroyCount);
         }
-        public int Count => _pool.Count + (_cachedItem.IsValid ? 1 : 0);
+        public int Count => _pool.Count + (_cachedItem.Item != null ? 1 : 0);
 
         public bool IsDisposed { get; private set; } = false;
 
@@ -93,7 +93,6 @@ namespace PBBox.Core.Pooling
         /// <param name="idleTimeoutSec">空闲对象的超时时间，单位为秒，默认600秒</param>
         /// <param name="customClock">自定义Clock，若为空则使用默认的Clocks.StopwatchCached</param>
         /// <returns></returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ObjectPool<T> SetTimeoutParam(float idleTimeoutSec, IClock customClock = null)
         {
             _idleTimeout = idleTimeoutSec;
@@ -104,7 +103,6 @@ namespace PBBox.Core.Pooling
         /// <summary>
         /// 设置每次修剪时最大销毁对象比例和数量，比例销毁的最大数量不超过设定数量，设置为null或小于等于0表示不使用比例
         /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ObjectPool<T> SetExpriedMaxDestroyCount(float? expriedMaxDestroyRatio, int expriedMaxDestroyCount = int.MaxValue)
         {
             _expriedMaxDestroyCount = expriedMaxDestroyCount;
@@ -117,7 +115,6 @@ namespace PBBox.Core.Pooling
         /// </summary>
         /// <param name="enable"></param>
         /// <returns></returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ObjectPool<T> SetAutoClearExpried(bool enable)
         {
             ((ITimeoutCleanupPool)this).SetAutoClearExpried(enable);
@@ -165,7 +162,7 @@ namespace PBBox.Core.Pooling
             int createdCount = 0;
             if (count > 0)
             {
-                if (!_cachedItem.IsValid)
+                if (_cachedItem.Item == null)
                 {
                     var obj = CreateNewObj();
                     if (!ReturnOrDestroy(obj))
@@ -192,7 +189,7 @@ namespace PBBox.Core.Pooling
         public T Rent()
         {
             T obj;
-            if (_cachedItem.IsValid)
+            if (_cachedItem.Item != null)
             {
                 obj = _cachedItem.Item;
                 _cachedItem = default;
@@ -218,10 +215,6 @@ namespace PBBox.Core.Pooling
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Return(T obj)
         {
-            if (obj is IPooledVersion pooledVersion)
-            {
-                pooledVersion.IncrementVersion();
-            }
             if (obj is IPoolReturnHandler handler)
             {
                 handler.OnReturnToPool();
@@ -234,9 +227,9 @@ namespace PBBox.Core.Pooling
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private bool ReturnOrDestroy(T obj)
         {
-            if (!_cachedItem.IsValid)
+            if (_cachedItem.Item == null)
             {
-                _cachedItem = new Entry(obj, _clock.Now + _idleTimeout * 0.3);
+                _cachedItem = new Entry(obj, _clock.Now + _idleTimeout * 0.3f);
             }
             else if (_pool.Count < _listMaxSize)
             {
@@ -276,9 +269,15 @@ namespace PBBox.Core.Pooling
                 {
                     holder.BindPool(null, null);
                 }
-                _onDestroy?.Invoke(entry.Item);
             }
-            if (_cachedItem.IsValid)
+            if (_onDestroy != null)
+            {
+                foreach (var entry in _pool)
+                {
+                    _onDestroy.Invoke(entry.Item);
+                }
+            }
+            if (_cachedItem.Item != null)
             {
                 if (_cachedItem.Item is IPoolHolder holder)
                 {
@@ -289,6 +288,9 @@ namespace PBBox.Core.Pooling
             _cachedItem = default;
             _pool.Clear();
         }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private  bool IsExpired(Entry entry, double now) => now - entry.ReturnedAt >= _idleTimeout;
 
         public int ClearExpired(int maxDestroyCount = int.MaxValue)
         {
@@ -302,7 +304,7 @@ namespace PBBox.Core.Pooling
             for (int i = 0; i < _pool.Count; i++)
             {
                 var entry = _pool[i];
-                if (destroyedCount >= maxDestroyCount || !entry.IsExpired(now, _idleTimeout))
+                if (destroyedCount >= maxDestroyCount || !IsExpired(entry, now))
                 {
                     break;
                 }
@@ -313,7 +315,7 @@ namespace PBBox.Core.Pooling
             {
                 _pool.RemoveRange(0, destroyedCount);
             }
-            if (destroyedCount < maxDestroyCount && _pool.Count == 0 && _cachedItem.IsValid && _cachedItem.IsExpired(now, _idleTimeout))
+            if (destroyedCount < maxDestroyCount && _pool.Count == 0 && _cachedItem.Item != null && IsExpired(_cachedItem, now))
             {
                 DestroyObj(_cachedItem.Item);
                 destroyedCount++;
@@ -350,7 +352,6 @@ namespace PBBox.Core.Pooling
         {
             public readonly T Item;
             public readonly double ReturnedAt;
-            public bool IsValid => Item != null;
 
             public Entry(T item, double returnedAt)
             {
@@ -358,8 +359,6 @@ namespace PBBox.Core.Pooling
                 ReturnedAt = returnedAt;
             }
 
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public bool IsExpired(double now, float idleTimeout) => now - ReturnedAt >= idleTimeout;
         }
     }
 }
