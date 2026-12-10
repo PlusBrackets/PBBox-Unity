@@ -16,8 +16,6 @@ namespace PBBox
         /// <summary>
         /// 设置对象池是否自动清理超时对象
         /// </summary>
-        /// <param name="pool"></param>
-        /// <param name="enable"></param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void SetAutoClearExpried(this ITimeoutCleanupPool pool, bool enable)
         {
@@ -31,6 +29,52 @@ namespace PBBox
             }
         }
 
+        /// <summary>
+        /// 尝试注销并释放对象池，如果对象池还有引用且未强制释放，则不会释放
+        /// </summary>
+        /// <param name="pool">要注销的对象池，如果为 null，则仅根据 key 查找</param>
+        public static bool TryUnregisterAndDisposePool<TKey>(this IPoolHub<TKey> hub, TKey key, IObjectPool pool = null, bool forceDispose = false)
+        {
+            if (!forceDispose)
+            {
+                if (hub.GetPoolReferenceCount(key) > 0)
+                {
+                    // 还有引用
+                    return false;
+                }
+            }
+            var unregistedPool = hub.UnregisterPool(key, pool);
+            if (unregistedPool != null)
+            {
+                unregistedPool.Dispose();
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 尝试注销并释放对象池，如果对象池还有引用且未强制释放，则不会释放
+        /// </summary>
+        /// <param name="pool">要注销的对象池，如果为 null，则仅根据 key 查找</param>
+        public static bool TryUnregisterAndDisposePool<T>(this IPoolManager manager, IObjectPool<T> pool = null, bool forceDispose = false) where T: class
+        {
+            if (!forceDispose)
+            {
+                if (manager.ContainsPool<T>() > 0)
+                {
+                    // 还有引用
+                    return false;
+                }
+            }
+            var unregistedPool = manager.UnregisterPool(pool);
+            if (unregistedPool != null)
+            {
+                unregistedPool.Dispose();
+                return true;
+            }
+            return false;
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledHandle<T> Rent<T>(this IObjectPool<T> pool, out T obj) where T : class
         {
@@ -38,10 +82,11 @@ namespace PBBox
             return new PooledHandle<T>(obj, pool);
         }
 
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledHandle<T> Rent<T>(this IPoolManager manager, out T obj, Func<IObjectPool<T>> createPoolFunc = null) where T : class
         {
-            var pool = manager.GetOrCreatePool<T>(createPoolFunc);
+            var pool = manager.GetOrCreatePool(createPoolFunc);
             if (pool != null)
             {
                 obj = pool.Rent();
@@ -67,7 +112,7 @@ namespace PBBox
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledHandle<T> Rent<T, TKey>(this IPoolHub<TKey> hub, TKey key, out T obj, Func<IObjectPool<T>> createPoolFunc = null) where T : class
         {
-            var pool = hub.GetOrCreatePool<T>(key, createPoolFunc);
+            var pool = hub.GetOrCreatePool(key, createPoolFunc);
             if (pool != null)
             {
                 obj = pool.Rent();

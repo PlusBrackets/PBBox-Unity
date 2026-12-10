@@ -70,7 +70,7 @@ namespace PBBox
         /// <summary>
         /// PBCommandSystem 允许反射绑定指令的程序集名称,为空则反射全部程序集(耗时)
         /// </summary>
-        internal static readonly HashSet<string> CommandSystemInitReflectAssemblies = new HashSet<string>
+        public static readonly HashSet<string> CommandSystemInitReflectAssemblies = new HashSet<string>
         {
             ASSEMBLY_NAME_PBBOX,
             ASSEMBLY_UNITY_PROJECT,
@@ -79,7 +79,7 @@ namespace PBBox
         /// <summary>
         /// 允许反射绑定指令的程序集名称,为空则反射全部程序集(耗时)
         /// </summary>
-        internal static readonly HashSet<string> UIInitReflectAssemblies = new HashSet<string>
+        public static readonly HashSet<string> UIInitReflectAssemblies = new HashSet<string>
         {
             ASSEMBLY_UNITY_PROJECT
         };
@@ -87,11 +87,11 @@ namespace PBBox
         /// <summary>
         /// 是否在DataOperatorManager创建时自动反射注册DataOperator
         /// </summary>
-        internal static bool enableDataOperaAutoReflectInit = true;
+        public static bool EnableDataOperaAutoReflectInit = true;
         /// <summary>
         /// 允许反射绑定指令的程序集名称,为空则反射全部程序集(耗时)
         /// </summary>
-        internal static readonly HashSet<string> DataOperaReflectAssemblies = new HashSet<string>
+        public static readonly HashSet<string> DataOperaReflectAssemblies = new HashSet<string>
         {
             ASSEMBLY_UNITY_PROJECT
         };

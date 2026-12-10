@@ -179,7 +179,6 @@ namespace PBBox.Core.Pooling.Unity
             return _pool.PreCreateAsync(count, cancellationToken);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public PooledGameObject Rent()
         {
             if (_isRecycleOldestWhenFull && _activeItems.Count >= _maxSize)
@@ -299,7 +298,6 @@ namespace PBBox.Core.Pooling.Unity
         /// 将对象归还到对象池中，并根据 needRefreshCache 决定是否刷新池化对象回调接口缓存
         /// <param name="comp"></param>
         /// <param name="needRefreshHandlerCache"></param>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Return(GameObject obj)
         {
             if (!_activeItems.Remove(obj, out var entry))

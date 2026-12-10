@@ -15,35 +15,38 @@ namespace PBBox.Core.Pooling
     public sealed class ObjectPoolHub<TKey> : IPoolHub<TKey>, IDisposable
     {
         private Dictionary<TKey, IObjectPool> _pools = new Dictionary<TKey, IObjectPool>();
+        private Dictionary<TKey, int> _poolReferenceCounts = new Dictionary<TKey, int>();
 
-        public bool RegisterPool<T>(TKey key, IObjectPool<T> pool) where T : class
+        public bool IsDisposed { get; private set; } = false;
+
+        public bool RegisterPool(TKey key, IObjectPool pool)
         {
             if (_pools.TryAdd(key, pool))
             {
+                _poolReferenceCounts[key] = 0;
                 return true;
             }
             Log.Error($"Failed to register pool for key {key}. A pool for this key already exists.", nameof(ObjectPoolHub<TKey>), Log.PBBoxLoggerName);
             return false;
         }
 
-        public bool UnregisterPool<T>(TKey key, out IObjectPool<T> pool) where T : class
+        public TPool UnregisterPool<TPool>(TKey key, TPool pool = null) where TPool : class, IObjectPool
         {
             if (!_pools.TryGetValue(key, out var removedPool))
             {
-                pool = null;
-                return false;
+                return null;
             }
-            if (removedPool is not IObjectPool<T> typedPool)
+            if (pool != null && removedPool != pool || removedPool is not TPool)
             {
-                Log.Error($"Unregister pool for key {key} but the pool is of a different type.", nameof(ObjectPoolHub<TKey>), Log.PBBoxLoggerName);
-                pool = null;
-                return false;
+                Log.Error($"Failed to unregister pool for key {key}. The provided pool does not match the registered pool.", nameof(ObjectPoolHub<TKey>), Log.PBBoxLoggerName);
+                return null;
             }
-            pool = typedPool;
             var result = _pools.Remove(key);
-            return result;
+            _poolReferenceCounts.Remove(key);
+            return removedPool as TPool;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private IObjectPool<T> GetPool<T>(TKey key) where T : class
         {
             if (_pools.TryGetValue(key, out var existingPool))
@@ -54,15 +57,14 @@ namespace PBBox.Core.Pooling
                     {
                         return typedPool;
                     }
-                    else
-                    {
-                        Log.Warning($"Pool for key {key} is disposed. Unregistering it.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
-                        UnregisterPool<T>(key, out var _);
-                    }
+                    Log.Warning($"Pool for key {key} is disposed. Unregistering it.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
+                    //UnregisterPool(key);
+                    _pools.Remove(key);
+                    _poolReferenceCounts.Remove(key);
                 }
                 else
                 {
-                    throw new InvalidOperationException($"Failed to get pool for key {key}. The existing pool is of a different type.");
+                    throw new InvalidOperationException($"Failed to get pool for key {key}. The existing pool is of a different type [{existingPool.GetType()}].");
                 }
             }
             return null;
@@ -70,13 +72,13 @@ namespace PBBox.Core.Pooling
 
         public IObjectPool<T> GetOrCreatePool<T>(TKey key, Func<IObjectPool<T>> createPoolFunc = null) where T : class
         {
-            IObjectPool<T> pool = GetPool<T>(key);
+            var pool = GetPool<T>(key);
             if (pool == null)
             {
                 pool = createPoolFunc?.Invoke();
                 if (pool != null)
                 {
-                    if (RegisterPool<T>(key, pool))
+                    if (RegisterPool(key, pool))
                     {
                         return pool;
                     }
@@ -90,15 +92,15 @@ namespace PBBox.Core.Pooling
             return pool;
         }
 
-        public IObjectPool<T> GetOrCreatePool<T,T2>(TKey key, T2 template, Func<T2, IObjectPool<T>> createPoolFunc = null) where T : class
+        public IObjectPool<T> GetOrCreatePool<T, T2>(TKey key, T2 template, Func<T2, IObjectPool<T>> createPoolFunc = null) where T : class
         {
-            IObjectPool<T> pool = GetPool<T>(key);
+            var pool = GetPool<T>(key);
             if (pool == null)
             {
                 pool = createPoolFunc?.Invoke(template);
                 if (pool != null)
                 {
-                    if (RegisterPool<T>(key, pool))
+                    if (RegisterPool(key, pool))
                     {
                         return pool;
                     }
@@ -127,10 +129,26 @@ namespace PBBox.Core.Pooling
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Return<T>(TKey key, T obj) where T : class
         {
-            var pool = GetOrCreatePool<T>(key);
+            var pool = GetPool<T>(key);
             if (pool != null)
             {
                 return pool.Return(obj);
+            }
+            return false;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]        
+        public bool Return(TKey key, object obj)
+        {
+            if (_pools.TryGetValue(key, out var pool))
+            {
+                if (!pool.IsDisposed)
+                {
+                    return pool.Return(obj);
+                }
+                Log.Warning($"Pool for key {key} is disposed. Unregistering it.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
+                _pools.Remove(key);
+                _poolReferenceCounts.Remove(key);
             }
             return false;
         }
@@ -150,12 +168,58 @@ namespace PBBox.Core.Pooling
                 pool.Dispose();
             }
             _pools.Clear();
+            _poolReferenceCounts.Clear();
         }
 
         public void Dispose()
         {
+            if (IsDisposed)
+            {
+                return;
+            }
+            IsDisposed = true;
             DisposePools();
             _pools = null;
+            _poolReferenceCounts = null;
         }
+
+        public int IncrementPoolReferenceCount(TKey key)
+        {
+            if (_poolReferenceCounts.ContainsKey(key))
+            {
+                int count = ++_poolReferenceCounts[key];
+                return count;
+            }
+            return -1;
+        }
+
+        public int DecrementPoolReferenceCount(TKey key)
+        {
+            if (_poolReferenceCounts.TryGetValue(key, out var count))
+            {
+                if (count <= 0)
+                {
+                    throw new InvalidOperationException($"Attempted to decrement reference count for pool with key {key} below zero.");
+                }
+                _poolReferenceCounts[key]--;
+                //if(count == 1)
+                //{
+                //    //TODO 发送引用计数为零的通知
+                //}
+                return count - 1;
+            }
+            return -1;
+        }
+
+        public int GetPoolReferenceCount(TKey key)
+        {
+            if(_poolReferenceCounts.TryGetValue(key, out var count))
+            {
+                return count;
+            }
+            return -1;
+        }
+
+
     }
 }

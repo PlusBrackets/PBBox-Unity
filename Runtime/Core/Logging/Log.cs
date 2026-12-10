@@ -31,7 +31,7 @@ namespace PBBox
         private static ILogger s_DefaultLogger;
         private static Func<string, ILogger> s_LoggerCreator;
 
-        internal static readonly string PBBoxLoggerName = "PBBox";
+        public static readonly string PBBoxLoggerName = "PBBox";
 
         private static void InitLogger(ILogger defaultLogger, Func<string, ILogger> loggerCreator)
         {

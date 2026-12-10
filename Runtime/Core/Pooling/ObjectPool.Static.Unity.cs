@@ -43,9 +43,9 @@ namespace PBBox.Core.Pooling
             return new GameObjectPool(assetKey, DefaultGameObjectPoolParams);
         }
 
-        internal static GameObjectPool CreateGameObjectFactoryInternal(GameObjectPoolDefinition definition)
+        internal static IObjectPool<PooledGameObject> CreateGameObjectFactoryInternal(GameObjectPoolDefinition definition)
         {
-            return new GameObjectPool(definition);
+            return definition.CustomFactory != null ? definition.CustomFactory.CreatePool(definition) : new GameObjectPool(definition);
         }
 
     }

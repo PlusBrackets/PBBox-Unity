@@ -25,10 +25,20 @@ namespace PBBox.UI
     [AddComponentMenu("PBBox/UI/Components/Scroll View Drag Trigger")]
     public class ScrollViewDragTrigger : MonoBehaviour, IBeginDragHandler, IEndDragHandler
     {
+        [System.Flags]
+        public enum Direction
+        {
+            None = 0,
+            Up = 1 << 0,
+            Left = 1 << 1,
+            Down = 1 << 2,
+            Right = 1 << 3
+        }
+        
         [System.Serializable]
-        public class DragEvent : UnityEvent<Direction4> { }
+        public class DragEvent : UnityEvent<Direction> { }
         [System.Serializable]
-        public class DragToggleEvent : UnityEvent<Direction4, bool> { }
+        public class DragToggleEvent : UnityEvent<Direction, bool> { }
         public class ElasticDirectionState
         {
             public bool isReady { get; internal set; } = false;
@@ -42,7 +52,7 @@ namespace PBBox.UI
         public bool IsDragging { get; private set; }
         [Header("Elastic Events")]
         [Tooltip("检测弹性事件的方向")]
-        public Direction4 checkElasticEventDirection = Direction4.Up | Direction4.Left | Direction4.Down | Direction4.Right;
+        public Direction checkElasticEventDirection = Direction.Up | Direction.Left | Direction.Down | Direction.Right;
         [Tooltip("触发弹性事件时需要拖动至超出的距离，ScrollView的movementType需要为Elastic")]
         public float triggerElasticEventDistance = 100f;
         [Tooltip("开始弹性事件时需要拖动至超出的距离，ScrollView的movementType需要为Elastic")]
@@ -76,11 +86,11 @@ namespace PBBox.UI
                 return m_ScrollRect.movementType == ScrollRect.MovementType.Elastic;
             }
         }
-        private Dictionary<Direction4, ElasticDirectionState> _elasticDictionStateMap = new Dictionary<Direction4, ElasticDirectionState>(){
-            {Direction4.Up,new ElasticDirectionState()},
-            {Direction4.Left,new ElasticDirectionState()},
-            {Direction4.Down,new ElasticDirectionState()},
-            {Direction4.Right,new ElasticDirectionState()},
+        private Dictionary<Direction, ElasticDirectionState> _elasticDictionStateMap = new Dictionary<Direction, ElasticDirectionState>(){
+            {Direction.Up,new ElasticDirectionState()},
+            {Direction.Left,new ElasticDirectionState()},
+            {Direction.Down,new ElasticDirectionState()},
+            {Direction.Right,new ElasticDirectionState()},
         };
 
         private void Awake()
@@ -115,10 +125,10 @@ namespace PBBox.UI
                 return;
             var content = m_ScrollRect.content;
             var viewPortRect = m_ScrollRect.viewport.rect;
-            _elasticDictionStateMap[Direction4.Up].outDistance = checkElasticEventDirection.HasFlag(Direction4.Up) ? -content.anchoredPosition.y : 0f;
-            _elasticDictionStateMap[Direction4.Down].outDistance = checkElasticEventDirection.HasFlag(Direction4.Down) ? content.anchoredPosition.y - Mathf.Max(0, (content.rect.height - viewPortRect.height)) : 0f;
-            _elasticDictionStateMap[Direction4.Left].outDistance = checkElasticEventDirection.HasFlag(Direction4.Left) ? content.anchoredPosition.x : 0f;
-            _elasticDictionStateMap[Direction4.Right].outDistance = checkElasticEventDirection.HasFlag(Direction4.Right) ? -content.anchoredPosition.x - Mathf.Max(0, (content.rect.width - viewPortRect.width)) : 0f;
+            _elasticDictionStateMap[Direction.Up].outDistance = checkElasticEventDirection.HasFlag(Direction.Up) ? -content.anchoredPosition.y : 0f;
+            _elasticDictionStateMap[Direction.Down].outDistance = checkElasticEventDirection.HasFlag(Direction.Down) ? content.anchoredPosition.y - Mathf.Max(0, (content.rect.height - viewPortRect.height)) : 0f;
+            _elasticDictionStateMap[Direction.Left].outDistance = checkElasticEventDirection.HasFlag(Direction.Left) ? content.anchoredPosition.x : 0f;
+            _elasticDictionStateMap[Direction.Right].outDistance = checkElasticEventDirection.HasFlag(Direction.Right) ? -content.anchoredPosition.x - Mathf.Max(0, (content.rect.width - viewPortRect.width)) : 0f;
             foreach (var kp in _elasticDictionStateMap)
             {
                 if(!kp.Value.isDragging && kp.Value.outDistance > startElasticEventDistance){
@@ -201,7 +211,7 @@ namespace PBBox.UI
             }
         }
 
-        public ElasticDirectionState GetElasticDirectionState(Direction4 direct)
+        public ElasticDirectionState GetElasticDirectionState(Direction direct)
         {
             _elasticDictionStateMap.TryGetValue(direct, out var value);
             return value;

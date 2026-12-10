@@ -1,9 +1,8 @@
-using System.ComponentModel;
 /*--------------------------------------------------------
- *Copyright (c) 2016-2023 PlusBrackets
- *@update: 2023.02.22
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
+#if UNITY_5_3_OR_NEWER
 using System.Diagnostics;
 using System.Collections.Generic;
 using UnityEngine;
@@ -11,13 +10,13 @@ using System;
 using System.Linq;
 using PBBox.Core.Utils;
 
-namespace PBBox.Attributes
+namespace PBBox.Core.Attributes.Unity
 {
     /// <summary>
     /// 给[SerializeReference]特性提供一个类型选择器
     /// </summary>
     [Conditional("UNITY_EDITOR")]
-    [AttributeUsageAttribute(AttributeTargets.Field, Inherited = true, AllowMultiple = false)]
+    [AttributeUsage(AttributeTargets.Field, Inherited = true, AllowMultiple = false)]
     public sealed partial class SerializeRefSelectorAttribute : PropertyAttribute
     {
         private static readonly string[] DEFAULT_ASSEMBLIES = new string[] { "Assembly-CSharp", "PBBox" };
@@ -64,3 +63,4 @@ namespace PBBox.Attributes
         }
     }
 }
+#endif

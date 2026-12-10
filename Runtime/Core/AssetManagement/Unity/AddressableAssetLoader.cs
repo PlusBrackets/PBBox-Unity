@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 #if UNITY_5_3_OR_NEWER
-using System.Threading.Tasks;
 using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.AddressableAssets;
 using System.Collections.Generic;
@@ -13,11 +12,13 @@ using System;
 namespace PBBox.Core.AssetManagement.Unity
 {
     [AssetLoaderAssign(AssetLoadType.Addressable, -1)]
+
+#if PACKAGE_ADDRESSABLES
     public class AddressableAssetLoader : AssetLoaderBase
     {
         private AsyncOperationHandle _handler;
         protected override string LogTag => "AddressableLoader";
-        
+
         public AddressableAssetLoader(AssetKey key) : base(key)
         {
         }
@@ -86,7 +87,7 @@ namespace PBBox.Core.AssetManagement.Unity
             }
             return result;
         }
-        
+
         protected override void LoadAssetAsync<TAsset>(Action<TAsset, Exception> onFinish)
         {
             if (IsHandleNotValidAndFailedReset())
@@ -138,7 +139,7 @@ namespace PBBox.Core.AssetManagement.Unity
             }
             onFinish?.Invoke(result, ex);
         }
-        
+
         private void TryReleaseHandle(AsyncOperationHandle handle)
         {
             if (_handler.IsValid() && _handler.Equals(handle))
@@ -171,5 +172,15 @@ namespace PBBox.Core.AssetManagement.Unity
         }
 
     }
+#else
+    public class AddressableAssetLoader : ResourcesAssetLoader
+    {
+        protected override string LogTag => "AddressableLoader(Fake)";
+
+        public AddressableAssetLoader(AssetKey key) : base(key)
+        {
+        }
+    }
+#endif
 }
 #endif

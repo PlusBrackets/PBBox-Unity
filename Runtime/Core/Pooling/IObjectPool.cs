@@ -68,13 +68,20 @@ namespace PBBox.Core.Pooling
     /// <summary>
     /// 异步对象池接口，定义了对象池的异步操作
     /// </summary>
-    /// <typeparam name="T"></typeparam>
-    public interface IAsyncObjectPool<T> : IObjectPool where T : class
+    public interface IAsyncObjectPool : IObjectPool
     {
         /// <summary>
         /// 预创建指定数量的对象，中途可通过取消令牌取消操作，返回实际创建数量
         /// </summary>
         Task<int> PreCreateAsync(int count, CancellationToken cancellationToken);
+    }
+
+    /// <summary>
+    /// 异步对象池接口，定义了对象池的异步操作
+    /// </summary>
+    /// <typeparam name="T"></typeparam>
+    public interface IAsyncObjectPool<T> : IAsyncObjectPool where T : class
+    {
         /// <summary>
         /// 获取对象，若对象池为空则会异步创建一个新对象，创建成功但被取消时，创建的对象会返回池中
         /// </summary>
@@ -109,7 +116,7 @@ namespace PBBox.Core.Pooling
         void Clear();
     }
 
-    
+
     /// <summary>
     /// 支持空闲对象过期的对象池
     /// </summary>
@@ -137,4 +144,15 @@ namespace PBBox.Core.Pooling
         /// <param name="maxDestroyCount"></param>
         int ClearExpired(int maxDestroyCount = int.MaxValue);
     }
+    
+    public interface IObejctPoolFactory
+    {
+        IObjectPool CreatePool();
+    }
+
+    public interface IObjectPoolFactory<T, T2> where T : class
+    {
+        IObjectPool<T> CreatePool(T2 template);
+    }
+
 }

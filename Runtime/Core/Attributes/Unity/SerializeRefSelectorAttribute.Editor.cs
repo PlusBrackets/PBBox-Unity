@@ -1,23 +1,16 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2023 PlusBrackets
- *@update: 2023.02.22
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
-#if UNITY_EDITOR
+#if UNITY_EDITOR && !ODIN_INSPECTOR
 using System.Collections.Generic;
 using UnityEngine;
 using System;
 using System.Linq;
 using UnityEditor;
-#if ODIN_INSPECTOR
-using Sirenix.OdinInspector;
-using Sirenix.OdinInspector.Editor;
-using Sirenix.Utilities.Editor;
-using Sirenix.Utilities;
-#endif
 using PBBox.Attributes;
 
-namespace PBBox.Attributes
+namespace PBBox.Core.Attributes.Unity
 {
     /// <summary>
     /// 给[SerializeReference]特性提供一个类型选择器
