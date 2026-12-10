@@ -27,6 +27,7 @@ namespace PBBox.Core.Timing
         private static Clock _gameTime = new Clock();
         private static Clock _stopwatchCached = new Clock();
         private static Clock _dateTimeCached = new Clock();
+        
 
         /// <summary>
         /// 一个基于游戏缩放时间的时钟实例
@@ -40,6 +41,10 @@ namespace PBBox.Core.Timing
         /// 一个基于系统UTC时间的缓存时钟实例，每帧自动更新一次缓存
         /// </summary>
         public static IDeltaClock DateTimeCached => _dateTimeCached;
+        /// <summary>
+        /// 一个基于指定时钟的调度器实例，负责延迟执行任务. 有1000f的每帧时间片消耗限制
+        /// </summary>
+        public static Scheduler Scheduler { get; private set; } = new Scheduler(StopwatchCached, 1000f);
 
         internal static void UpdateClocks(in FrameUpdateEvent ev)
         {
@@ -47,6 +52,7 @@ namespace PBBox.Core.Timing
             _stopwatchCached.Update(Stopwatch.Now);
             _dateTimeCached.Update(DateTime.Now);
             UpdateOtherClocks(ev);
+            Scheduler.Tick();
         }
 
         static partial void UpdateOtherClocks(in FrameUpdateEvent ev);
