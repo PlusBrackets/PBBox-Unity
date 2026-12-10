@@ -5,7 +5,6 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using PBBox.Core.Collections;
 using PBBox.Core.Pooling;
 #if UNITY_5_3_OR_NEWER
 using Unity.Scripting.LifecycleManagement;
@@ -21,11 +20,11 @@ namespace PBBox.Core.Timing
         private static Lazy<ObjectPoolHub<object>> s_DefaultItemPools = new Lazy<ObjectPoolHub<object>>(() => new ObjectPoolHub<object>());
 
         private IPoolHub<object> _itemPools;
-        private IClock _clock;
+        private readonly IClock _clock;
         private double _lastTickTime = float.PositiveInfinity;
         private uint _sequenceBase = 0;
-
-        private MinHeap<Handle> _scheduledSet = new MinHeap<Handle>(HandleComparer.Instance);
+        //TODO 等unity支持core clr后用PriorityQueue代替
+        private SortedSet<Handle> _scheduledSet = new SortedSet<Handle>(HandleComparer.Instance);
         public float CostPerTick { get; set; } = float.PositiveInfinity;
         public IClock Clock => _clock;
         public bool IsDisposed { get; private set; } = false;
@@ -53,7 +52,7 @@ namespace PBBox.Core.Timing
             var item = RentItem<ItemNoCost>();
             item.Action = callback;
             var handle = new Handle(item, _clock.Now + delay, _sequenceBase++);
-            _scheduledSet.Push(handle);
+            _scheduledSet.Add(handle);
             return handle;
         }
 
@@ -63,7 +62,7 @@ namespace PBBox.Core.Timing
             item.Action = callback;
             item.Context = context;
             var handle = new Handle(item, _clock.Now + delay, _sequenceBase++);
-            _scheduledSet.Push(handle);
+            _scheduledSet.Add(handle);
             return handle;
         }
 
@@ -72,7 +71,7 @@ namespace PBBox.Core.Timing
             var item = RentItem<Item>();
             item.Action = callbackWithCost;
             var handle = new Handle(item, _clock.Now + delay, _sequenceBase++);
-            _scheduledSet.Push(handle);
+            _scheduledSet.Add(handle);
             return handle;
         }
 
@@ -82,7 +81,7 @@ namespace PBBox.Core.Timing
             item.Action = callbackWithCost;
             item.Context = context;
             var handle = new Handle(item, _clock.Now + delay, _sequenceBase++);
-            _scheduledSet.Push(handle);
+            _scheduledSet.Add(handle);
             return handle;
         }
 
@@ -99,11 +98,12 @@ namespace PBBox.Core.Timing
             float curCost = 0f;
             while (_scheduledSet.Count > 0 && curCost < CostPerTick)
             {
-                if(!_scheduledSet.TryPeek(out var handle) || handle.ScheduleTime > now)
+                var handle = _scheduledSet.Min;
+                if (handle.ScheduleTime > now)
                 {
                     break;
                 }
-                handle = _scheduledSet.Pop();
+                _scheduledSet.Remove(handle);
                 if (handle.IsValid)
                 {
                     try
@@ -125,13 +125,12 @@ namespace PBBox.Core.Timing
                 return;
             }
             IsDisposed = true;
-            foreach (var handle in _scheduledSet.AsSpan())
+            foreach (var handle in _scheduledSet)
             {
                 handle.Dispose();
             }
             _scheduledSet = null;
             _itemPools = null;
-            _clock = null;
         }
 
         #region struct and classes
