@@ -51,12 +51,18 @@ namespace PBBox.Core.Pooling.Unity
             }
             GameObject = null;
             Handler = null;
-            Version++;
+            unchecked
+            {
+                Version++;
+            }
         }
 
         void IPoolReturnHandler.OnReturnToPool()
         {
-            Version++;
+            unchecked
+            {
+                Version++;
+            }
         }
     }
 }

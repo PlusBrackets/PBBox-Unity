@@ -96,7 +96,10 @@ namespace PBBox.Core.Values
         void IPoolReturnHandler.OnReturnToPool()
         {
             _value = default(T);
-            Version++;
+            unchecked
+            {
+                Version++;
+            }
         }
 
         public override string ToString()

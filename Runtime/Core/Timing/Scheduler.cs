@@ -12,6 +12,9 @@ using Unity.Scripting.LifecycleManagement;
 
 namespace PBBox.Core.Timing
 {
+    /// <summary>
+    /// 调度器，用于延迟执行任务并控制每次Tick的最大开销，需要自行Tick
+    /// </summary>
 #if UNITY_5_3_OR_NEWER
     [AutoStaticsCleanup]
 #endif
@@ -47,13 +50,23 @@ namespace PBBox.Core.Timing
             return (_itemPools ?? s_SharedItemPools.Value).RentGeneric<T, Type>(typeof(T));
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private Handle CreateHandle(ItemBase item, double scheduleTime)
+        {
+            var handle = new Handle(item, scheduleTime, _sequenceBase);
+            unchecked
+            {
+                _sequenceBase++;
+            }
+            _scheduledSet.Add(handle);
+            return handle;
+        }
+
         public Handle Delay(Action callback, double delay)
         {
             var item = RentItem<ItemNoCost>();
             item.Action = callback;
-            var handle = new Handle(item, _clock.Now + delay, _sequenceBase++);
-            _scheduledSet.Add(handle);
-            return handle;
+            return CreateHandle(item, _clock.Now + delay);
         }
 
         public Handle Delay<T>(Action<T> callback, T context, double delay)
@@ -61,18 +74,15 @@ namespace PBBox.Core.Timing
             var item = RentItem<ItemNoCost<T>>();
             item.Action = callback;
             item.Context = context;
-            var handle = new Handle(item, _clock.Now + delay, _sequenceBase++);
-            _scheduledSet.Add(handle);
-            return handle;
+            return CreateHandle(item, _clock.Now + delay);
         }
 
         public Handle Delay(Func<float> callbackWithCost, double delay)
         {
             var item = RentItem<Item>();
             item.Action = callbackWithCost;
-            var handle = new Handle(item, _clock.Now + delay, _sequenceBase++);
-            _scheduledSet.Add(handle);
-            return handle;
+            return CreateHandle(item, _clock.Now + delay);
+
         }
 
         public Handle Delay<T>(Func<T, float> callbackWithCost, T context, double delay)
@@ -80,9 +90,7 @@ namespace PBBox.Core.Timing
             var item = RentItem<Item<T>>();
             item.Action = callbackWithCost;
             item.Context = context;
-            var handle = new Handle(item, _clock.Now + delay, _sequenceBase++);
-            _scheduledSet.Add(handle);
-            return handle;
+            return CreateHandle(item, _clock.Now + delay);
         }
 
 

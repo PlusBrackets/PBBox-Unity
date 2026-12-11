@@ -1,13 +1,11 @@
 /*--------------------------------------------------------
- *Copyright (c) 2022 PlusBrackets
- *@update: 2022.03.29
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 #if UNITY_EDITOR
 using UnityEngine;
-using PBBox;
 
-namespace PBBox
+namespace PBBox.Core.Utils.Unity
 {
     public static class GizmosUtils
     {
@@ -146,7 +144,7 @@ namespace PBBox
             Vector2 topRight = rect.position + rect.size;
             Vector2 rightBottom = rect.position;
             rightBottom.x += rect.size.x;
-            DrawLines(CommonUtils.PraseXYToXZ(bottomLeft), CommonUtils.PraseXYToXZ(leftTop), CommonUtils.PraseXYToXZ(topRight), CommonUtils.PraseXYToXZ(rightBottom), CommonUtils.PraseXYToXZ(bottomLeft));
+            DrawLines(bottomLeft.ToVector3XZ(), leftTop.ToVector3XZ(), topRight.ToVector3XZ(), rightBottom.ToVector3XZ(), bottomLeft.ToVector3XZ());
         }
 
         public static void DrawLines(params Vector3[] positions)

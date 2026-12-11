@@ -1,95 +1,58 @@
-﻿/*--------------------------------------------------------
- *Copyright (c) 2022 PlusBrackets
- *@update: 2022.03.29
- *@author: PlusBrackets
+/*--------------------------------------------------------
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 
-namespace PBBox
+namespace PBBox.Core.Utils
 {
-    /// <summary>
-    /// 使用System.Random，可用在线程中
-    /// </summary>
-    public static class RandomUtils
+    public static partial class RandomUtils
     {
-        public static System.Random sysRandom = new System.Random((int)DateTime.Now.Ticks);
+        private static System.Random SystemRandom = new System.Random((int)DateTime.Now.Ticks);
 
-        public static float Value => (float)sysRandom.NextDouble();
+        public static int NextRandom => SystemRandom.Next();
+        public static double NextRandomDouble => SystemRandom.NextDouble();
+        public static float NextRandomFloat => (float)SystemRandom.NextDouble();
 
+        
         /// <summary>
         /// [min,max)
         /// </summary>
-        /// <param name="min"></param>
-        /// <param name="max"></param>
-        /// <returns></returns>
         public static float Range(float min, float max)
         {
-            return (float)((max - min) * Value + min);
+            return (float)((max - min) * NextRandomFloat + min);
         }
 
         /// <summary>
         /// [min,max)
         /// </summary>
-        /// <param name="min"></param>
-        /// <param name="max"></param>
-        /// <returns></returns>
         public static int Range(int min, int max)
         {
-            return sysRandom.Next(min, max);
+            return SystemRandom.Next(min, max);
         }
 
         /// <summary>
-        /// 在单位圆里随机
+        /// 根据概率进行抽奖，返回是否中奖
         /// </summary>
-        public static Vector2 insideUnitCircle
+        /// <param name="range">概率范围，默认为1</param>
+        public static bool Chance(float rate, float range = 1f)
         {
-            get
-            {
-                double r = sysRandom.NextDouble();
-                float r2 = Mathf.Sqrt((float)r);
-                return onsideUnitCircle * r2;
-            }
-        }
-
-        /// <summary>
-        /// 在单位圆上随机
-        /// </summary>
-        public static Vector2 onsideUnitCircle
-        {
-            get
-            {
-                double t = sysRandom.NextDouble() * 2 * Mathf.PI;
-                return new Vector2(Mathf.Sin((float)t), Mathf.Cos((float)t));
-            }
-        }
-
-        /// <summary>
-        /// 抽奖
-        /// </summary>
-        /// <param name="rate">中奖几率 [0,1]</param>
-        /// <returns></returns>
-        public static bool Lottery(float rate)
-        {
-            return Lottery(rate, 1f);
-        }
-
-        public static bool Lottery(float rate, float range)
-        {
-
             if (rate >= range)
+            {
                 return true;
+            }
             if (rate <= 0)
+            {
                 return false;
+            }
             return Range(0f, range) < rate;
         }
 
         /// <summary>
-        /// 投硬币
+        /// 随机返回true或false，概率各为50%
         /// </summary>
-        /// <returns></returns>
-        public static bool CastCoin()
+        public static bool Chance()
         {
             return Range(0, 2) == 1;
         }
@@ -99,9 +62,6 @@ namespace PBBox
         /// <summary>
         /// 随机选取数组中的一位
         /// </summary>
-        /// <param name="array"></param>
-        /// <typeparam name="T"></typeparam>
-        /// <returns></returns>
         public static T RandomArrayItem<T>(IList<T> array)
         {
             int rIndex = Range(0, array.Count);
@@ -118,7 +78,7 @@ namespace PBBox
         /// <returns></returns>
         public static T[] RandomArrayItems<T>(IList<T> array, int count, bool canRepeat = true)
         {
-            T[] items = new T[Mathf.Clamp(count, 0, array.Count)];
+            T[] items = new T[Math.Clamp(count, 0, array.Count)];
             if (canRepeat)
             {
                 for (int i = 0; i < items.Length; i++)
@@ -195,8 +155,6 @@ namespace PBBox
         {
             DisturbArray(array, 0, array.Length);
         }
-
-
         #endregion
     }
 }

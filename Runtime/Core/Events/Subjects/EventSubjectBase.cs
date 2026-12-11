@@ -107,7 +107,10 @@ namespace PBBox.Core.Events
         void IPoolReturnHandler.OnReturnToPool()
         {
             OnReturnToPool();
-            Version++;
+            unchecked
+            {
+                Version++;
+            }
         }
 
         protected virtual void OnReturnToPool()

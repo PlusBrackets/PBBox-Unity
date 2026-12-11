@@ -330,7 +330,10 @@ namespace PBBox.Core.Collections
         void IPoolReturnHandler.OnReturnToPool()
         {
             Clear();
-            Version++;
+            unchecked
+            {
+                Version++;
+            }
         }
 
         [StructLayout(LayoutKind.Auto)]
