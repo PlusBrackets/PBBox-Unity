@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 #if UNITY_5_3_OR_NEWER
-using PBBox.Core.Attributes.Unity;
+using PBBox.Attributes.Unity;
 using PBBox.Core.AssetManagement;
 using UnityEngine;
 
@@ -22,7 +22,6 @@ namespace PBBox.Core.Pooling.Unity
         private GameObjectPoolParams _poolParams = GameObjectPoolParams.Default;
         [Space, SerializeReference, SerializeRefSelector(typeof(ICustomFactory)), Tooltip("自定义对象池工厂，设置为空使用默认的创建方式")]
         private ICustomFactory _customFactory;
-
 
         public GameObject Prefab => _prefab;
         public AssetKey AssetKey => _assetKey;

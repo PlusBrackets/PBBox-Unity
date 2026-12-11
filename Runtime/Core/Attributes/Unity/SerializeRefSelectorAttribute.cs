@@ -10,7 +10,7 @@ using System;
 using System.Linq;
 using PBBox.Core.Utils;
 
-namespace PBBox.Core.Attributes.Unity
+namespace PBBox.Attributes.Unity
 {
     /// <summary>
     /// 给[SerializeReference]特性提供一个类型选择器

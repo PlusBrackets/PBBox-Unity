@@ -1,9 +1,8 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2023 PlusBrackets
- *@update: 2023.07.18
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
-using PBBox;
+#if UNITY_5_3_OR_NEWER
 using UnityEngine;
 using System.Diagnostics;
 using System;
@@ -11,7 +10,7 @@ using System;
 using UnityEditor;
 #endif
 
-namespace PBBox.Attributes
+namespace PBBox.Attributes.Unity
 {
     /// <summary>
     /// 在Scene视图中编辑Vector3/Vector2/Vector4/Vector3Int/Vector2Int
@@ -234,3 +233,4 @@ namespace PBBox.Attributes
 #endif
     }
 }
+#endif

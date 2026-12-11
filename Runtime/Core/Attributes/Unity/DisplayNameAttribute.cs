@@ -1,8 +1,8 @@
 /*--------------------------------------------------------
- *Copyright (c) 2022 PlusBrackets
- *@update: 2022.04.16
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
+#if UNITY_5_3_OR_NEWER
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -11,7 +11,7 @@ using System;
 using UnityEditor;
 #endif
 
-namespace PBBox.Attributes
+namespace PBBox.Attributes.Unity
 {
     [System.Diagnostics.Conditional("UNITY_EDITOR")]
     public sealed class DisplayNameAttribute : PropertyAttribute
@@ -39,3 +39,4 @@ namespace PBBox.Attributes
 #endif
     }
 }
+#endif

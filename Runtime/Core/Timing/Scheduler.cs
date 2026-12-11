@@ -17,7 +17,7 @@ namespace PBBox.Core.Timing
 #endif
     public class Scheduler : IDisposable
     {
-        private static Lazy<ObjectPoolHub<object>> s_DefaultItemPools = new Lazy<ObjectPoolHub<object>>(() => new ObjectPoolHub<object>());
+        private static Lazy<ObjectPoolHub<object>> s_SharedItemPools = new Lazy<ObjectPoolHub<object>>(() => new ObjectPoolHub<object>());
 
         private IPoolHub<object> _itemPools;
         private readonly IClock _clock;
@@ -44,7 +44,7 @@ namespace PBBox.Core.Timing
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private T RentItem<T>() where T : class, new()
         {
-            return (_itemPools ?? s_DefaultItemPools.Value).RentGeneric<T, Type>(typeof(T));
+            return (_itemPools ?? s_SharedItemPools.Value).RentGeneric<T, Type>(typeof(T));
         }
 
         public Handle Delay(Action callback, double delay)

@@ -1,17 +1,18 @@
 /*--------------------------------------------------------
- *Copyright (c) 2016-2023 PlusBrackets
- *@update: 2023.02.23
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
+using System.Diagnostics;
 using System.Reflection;
 
 namespace PBBox.Attributes
 {
     /// <summary>
-    /// 给一些利用反射获取数据的工具提供自定义的显示功能
+    /// 给一些利用反射获取数据的工具提供自定义的显示功能，一般只在编辑器环境下有效
     /// </summary>
-    [AttributeUsageAttribute(AttributeTargets.All, Inherited = false, AllowMultiple = false)]
+    [Conditional("UNITY_EDITOR")]
+    [AttributeUsage(AttributeTargets.All, Inherited = false, AllowMultiple = false)]
     public class CustomReflectDisplayAttribute : Attribute
     {
         private string m_Name = null;
@@ -40,10 +41,16 @@ namespace PBBox.Attributes
             return string.IsNullOrEmpty(m_Name) ? (m_ShowFullTypeName ? type.FullName : type.Name) : m_Name;
         }
 
-        public int GetOrder(){
+        public int GetOrder()
+        {
             return m_Order;
         }
     }
+}
+
+namespace PBBox
+{
+    using PBBox.Attributes;
 
     public static partial class PBExtensions
     {
@@ -75,5 +82,4 @@ namespace PBBox.Attributes
             return false;
         }
     }
-
 }

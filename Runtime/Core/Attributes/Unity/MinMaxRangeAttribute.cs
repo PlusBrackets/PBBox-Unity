@@ -1,15 +1,18 @@
 /*--------------------------------------------------------
- *Copyright (c) 2022 PlusBrackets
- *@update: 2022.04.16
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
+#if UNITY_5_3_OR_NEWER
 using UnityEngine;
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
 
-namespace PBBox.Attributes
+namespace PBBox.Attributes.Unity
 {
+    /// <summary>
+    /// 在Inspector中显示带有最小值和最大值范围的Vector2属性
+    /// </summary>
     [System.Diagnostics.Conditional("UNITY_EDITOR")]
     public sealed class MinMaxRangeAttribute : PropertyAttribute
     {
@@ -90,3 +93,4 @@ namespace PBBox.Attributes
 #endif
     }
 }
+#endif

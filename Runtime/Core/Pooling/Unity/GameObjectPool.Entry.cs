@@ -7,7 +7,6 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using PBBox.Core.Events;
 using UnityEngine;
 
 namespace PBBox.Core.Pooling.Unity

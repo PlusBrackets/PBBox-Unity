@@ -8,9 +8,8 @@ using UnityEngine;
 using System;
 using System.Linq;
 using UnityEditor;
-using PBBox.Attributes;
 
-namespace PBBox.Core.Attributes.Unity
+namespace PBBox.Attributes.Unity
 {
     /// <summary>
     /// 给[SerializeReference]特性提供一个类型选择器

@@ -16,6 +16,9 @@ namespace PBBox.Core.Pooling
     /// <summary>
     /// 对象池辅助类，提供对象池的自动修剪和工厂方法。
     /// </summary>
+#if UNITY_5_3_OR_NEWER
+    [AutoStaticsCleanup]
+#endif
     public static partial class ObjectPool
     {
         private static IndexedList<ITimeoutCleanupPool> _autoTrimPools = new IndexedList<ITimeoutCleanupPool>(keepOrderly: false);

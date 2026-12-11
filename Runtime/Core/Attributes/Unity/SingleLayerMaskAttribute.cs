@@ -1,14 +1,14 @@
 /*--------------------------------------------------------
- *Copyright (c) 2022 PlusBrackets
- *@update: 2022.08.31
- *@author: PlusBrackets
+// Copyright (c) 2016-2026 PlusBrackets
+// SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
+#if UNITY_5_3_OR_NEWER
 using UnityEngine;
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
 
-namespace PBBox.Attributes
+namespace PBBox.Attributes.Unity
 {
     /// <summary>
     /// 将int类型绘制为单选的Layer
@@ -33,3 +33,4 @@ namespace PBBox.Attributes
 #endif
     }
 }
+#endif

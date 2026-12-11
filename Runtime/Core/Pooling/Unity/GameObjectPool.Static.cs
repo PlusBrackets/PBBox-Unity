@@ -5,16 +5,15 @@
 #if UNITY_5_3_OR_NEWER
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
-using PBBox.Core.Pooling.Unity;
 using PBBox.Core.AssetManagement;
 using PBBox.Core.Timing;
 
-namespace PBBox.Core.Pooling
+namespace PBBox.Core.Pooling.Unity
 {
     [AutoStaticsCleanup]
-    public static partial class ObjectPool
+    public partial class GameObjectPool
     {
-        public static GameObjectPoolParams DefaultGameObjectPoolParams => new GameObjectPoolParams
+        public static GameObjectPoolParams DefaultGameObjectPoolParams { get; set; } = new GameObjectPoolParams
         {
             IsActiveObjOnRent = true,
             IsUnactiveObjOnReturn = true,
