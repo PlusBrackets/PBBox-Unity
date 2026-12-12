@@ -57,7 +57,7 @@ namespace PBBox.Core.Pooling.Unity
             }
         }
 
-        void IPoolReturnHandler.OnReturnToPool()
+        public void OnReturnToPool()
         {
             unchecked
             {

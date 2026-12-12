@@ -20,7 +20,7 @@ namespace PBBox.Core.Pooling.Unity
     /// <para>支持单个IPoolHolder组件绑定到对象池</para>
     /// </summary>
     /// <typeparam name="T"></typeparam>
-    public sealed partial class GameObjectPool : IObjectPool<PooledGameObject>, IAsyncObjectPool<PooledGameObject>, IObjectPool, ITimeoutCleanupPool, IDisposable
+    public sealed partial class GameObjectPool : IObjectPool<PooledGameObject>, IObjectPool, IAsyncObjectPool<PooledGameObject>, ITimeoutCleanupPool, IDisposable
     {
         #region Fields
         private ObjectPool<PooledGameObject> _pool;
@@ -47,7 +47,7 @@ namespace PBBox.Core.Pooling.Unity
 
         public bool IsDisposed { get; private set; } = false;
 
-        IClock ITimeoutCleanupPool.Clock => ((ITimeoutCleanupPool)_pool).Clock;
+        public IClock Clock => _pool.Clock;
         public float IdleTimeout => _pool.IdleTimeout;
         public int ClearExpiredMaxDestroyCount => _pool.ClearExpiredMaxDestroyCount;
         bool ITimeoutCleanupPool.IsRegisteredAutoClearn { get; set; } = false;
@@ -96,7 +96,7 @@ namespace PBBox.Core.Pooling.Unity
             _pool = new ObjectPool<PooledGameObject>(CreateEntryAsync, CreateEntry, internalparams, null, null, DestoryEntry);
             if(poolParams.InternalParams.IsAutoClearExpried)
             {
-                SetAutoClearExpried(true);
+                this.SetAutoClearExpried(true);
             }
         }
 
@@ -150,15 +150,6 @@ namespace PBBox.Core.Pooling.Unity
         }
 
         /// <summary>
-        /// 设置是否自动清理超时对象
-        /// </summary>
-        public GameObjectPool SetAutoClearExpried(bool enable)
-        {
-            ((ITimeoutCleanupPool)this).SetAutoClearExpried(enable);
-            return this;
-        }
-
-        /// <summary>
         /// 设置在释放池时是否销毁激活的对象
         /// </summary>
         public GameObjectPool SetDestroyActiveItemsOnDispose(bool destroy)
@@ -166,14 +157,14 @@ namespace PBBox.Core.Pooling.Unity
             _IsDestroyActiveItemsOnPoolDispose = destroy;
             return this;
         }
-        
+
         #endregion
 
         public int PreCreate(int count)
         {
             return _pool.PreCreate(count);
         }
-
+        
         public Task<int> PreCreateAsync(int count, CancellationToken cancellationToken)
         {
             return _pool.PreCreateAsync(count, cancellationToken);
@@ -271,6 +262,7 @@ namespace PBBox.Core.Pooling.Unity
             }
             return RentInternal(entry);
         }
+
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private PooledGameObject RentInternal(PooledGameObject entry)

@@ -30,7 +30,7 @@ namespace PBBox.Core.Pooling
         private int _expriedMaxDestroyCount;
         private float? _expriedMaxDestroyRatio;
 
-        IClock ITimeoutCleanupPool.Clock => _clock;
+        public IClock Clock => _clock;
         bool ITimeoutCleanupPool.IsRegisteredAutoClearn { get; set; } = false;
         public float IdleTimeout => _idleTimeout;
         public int ClearExpiredMaxDestroyCount
@@ -74,16 +74,10 @@ namespace PBBox.Core.Pooling
             _onReturn = onReturn;
             _onDestroy = onDestroy;
             _listMaxSize = poolParams.MaxSize - 1;
-
-            _idleTimeout = poolParams.IdleTimeoutSec;
-            _clock = Clocks.GetClock(poolParams.ClockType, Clocks.StopwatchCached);
-
-            _expriedMaxDestroyCount = poolParams.ExpriedMaxDestroyCount;
-            _expriedMaxDestroyRatio = poolParams.ExpriedMaxDestroyRatio > 0f ? poolParams.ExpriedMaxDestroyRatio : null;
-
+            SetTimeoutParams(poolParams, false);
             if (poolParams.IsAutoClearExpried)
             {
-                SetAutoClearExpried(poolParams.IsAutoClearExpried);
+                this.SetAutoClearExpried(poolParams.IsAutoClearExpried);
             }
         }
 
@@ -111,21 +105,21 @@ namespace PBBox.Core.Pooling
         }
 
         /// <summary>
-        /// 设置是否自动清理超时对象
+        /// 设置对象池的超时相关参数，包括空闲超时时间、Clock类型以及过期对象的最大销毁数量和比例。
         /// </summary>
-        /// <param name="enable"></param>
+        /// <param name="applyAutoClearSetting">是否应用自动清理过期对象的设置，默认为true</param>
         /// <returns></returns>
-        public ObjectPool<T> SetAutoClearExpried(bool enable)
+        public ObjectPool<T> SetTimeoutParams(ObjectPoolParams poolParams, bool applyAutoClearSetting = true)
         {
-            ((ITimeoutCleanupPool)this).SetAutoClearExpried(enable);
-            return this;
-        }
 
-        public ObjectPool<T> SetParams(ObjectPoolParams poolParams)
-        {
-            SetTimeoutParam(poolParams.IdleTimeoutSec, Clocks.GetClock(poolParams.ClockType, Clocks.StopwatchCached));
-            SetExpriedMaxDestroyCount(poolParams.ExpriedMaxDestroyRatio, poolParams.ExpriedMaxDestroyCount);
-            SetAutoClearExpried(poolParams.IsAutoClearExpried);
+            _idleTimeout = poolParams.IdleTimeoutSec; 
+            _clock = Clocks.GetClock(poolParams.ClockType, Clocks.StopwatchCached);
+            _expriedMaxDestroyCount = poolParams.ExpriedMaxDestroyCount;
+            _expriedMaxDestroyRatio = poolParams.ExpriedMaxDestroyRatio > 0f ? poolParams.ExpriedMaxDestroyRatio : null;
+            if (applyAutoClearSetting)
+            {
+                this.SetAutoClearExpried(poolParams.IsAutoClearExpried);
+            }
             return this;
         }
         

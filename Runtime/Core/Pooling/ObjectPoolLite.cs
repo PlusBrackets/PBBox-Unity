@@ -12,7 +12,7 @@ namespace PBBox.Core.Pooling
     /// 一个轻量级的对象池，池为空时不会创建新的对象，而是返回null
     /// </summary>
     /// <typeparam name="T"></typeparam>
-    public class ObjectPoolLite<T> : IObjectPool<T>, IObjectPool, IDisposable where T : class
+    public sealed class ObjectPoolLite<T> : IObjectPool<T>, IObjectPool, IDisposable where T : class
     {
         private List<T> _pool;
         private readonly int _listMaxSize;

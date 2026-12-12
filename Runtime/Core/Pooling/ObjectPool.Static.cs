@@ -160,10 +160,10 @@ namespace PBBox.Core.Pooling
         public static ObjectPool<T> CreateGeneric<T>(Action<T> onRent = null, Action<T> onReturn = null, int initialCapacity = 10, int maxSize = 10000) where T : class, new()
         {
             return new ObjectPool<T>(
-                createFunc: () => new T(),
+                createFunc: static () => new T(),
                 onRent: onRent,
                 onReturn: onReturn,
-                onDestroy: obj => (obj as IDisposable)?.Dispose(),
+                onDestroy: static obj => (obj as IDisposable)?.Dispose(),
                 initialCapacity,
                 maxSize);
         }
@@ -188,7 +188,7 @@ namespace PBBox.Core.Pooling
         {
             return CreateGeneric<T>(
                 onRent: null,
-                onReturn: obj => obj.Clear(),
+                onReturn: static obj => obj.Clear(),
                 initialCapacity: initialCapacity,
                 maxSize: maxSize);
         }
@@ -201,7 +201,7 @@ namespace PBBox.Core.Pooling
             return CreateGeneric<T>(
                 param,
                 onRent: null,
-                onReturn: obj => obj.Clear());
+                onReturn: static obj => obj.Clear());
         }
 
         /// <summary>

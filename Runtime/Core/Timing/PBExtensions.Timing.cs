@@ -50,5 +50,13 @@ namespace PBBox
                 }
             }
         }
+
+        public static void FireAndForget(this ValueTask task)
+        {
+        }
+
+        public static void FireAndForget<T>(this ValueTask<T> task)
+        {
+        }
     }
 }

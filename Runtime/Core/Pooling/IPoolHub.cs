@@ -6,7 +6,9 @@ using System;
 
 namespace PBBox.Core.Pooling
 {
-
+    /// <summary>
+    /// 对象池合集管理，用于统一管理多个对象池的生命周期和引用计数。调用时如果是热路径，推荐先获取确定实现类型的Pool实例缓存后，再进行操作。
+    /// </summary>
     public interface IPoolHub<in TKey>
     {
         bool IsDisposed{ get; }
@@ -40,6 +42,14 @@ namespace PBBox.Core.Pooling
         /// 获取指定类型对象的对象池，如果对象池不存在则使用指定的工厂方法创建对象池
         /// </summary>
         IObjectPool<T> GetOrCreatePool<T, T2>(TKey key, T2 template, Func<T2, IObjectPool<T>> createPoolFunc = null) where T : class;
+        /// <summary>
+        /// 获取指定类型的对象池，如果对象池不存在则使用指定的工厂方法创建对象池
+        /// </summary>
+        TPool GetOrCreatePool<T, TPool>(TKey key, Func<TPool> createPoolFunc = null) where TPool : class, IObjectPool<T> where T : class;
+        /// <summary>
+        /// 获取指定类型的对象池，如果对象池不存在则使用指定的工厂方法创建对象池
+        /// </summary>
+        TPool GetOrCreatePool<T, T2, TPool>(TKey key, T2 template, Func<T2, TPool> createPoolFunc = null) where TPool : class, IObjectPool<T> where T : class;
         /// <summary>
         /// 从对象池中获取一个对象，如果对象池不存在则使用指定的工厂方法创建对象池
         /// </summary>

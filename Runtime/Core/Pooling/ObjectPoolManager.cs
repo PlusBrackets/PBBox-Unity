@@ -11,7 +11,7 @@ namespace PBBox.Core.Pooling
     /// <summary>
     /// 对象池管理器
     /// </summary>
-    public sealed class ObjectPoolManager : IPoolManager,IPoolHub<Type>,IPoolHub<object>, IPoolHub<int>, ISingletonDestroyHandler, IDisposable
+    public sealed class ObjectPoolManager : IPoolManager, IPoolHub<Type>, IPoolHub<object>, IPoolHub<int>, ISingletonDestroyHandler, IDisposable
     {
         private ObjectPoolHub<Type> _pools = new ObjectPoolHub<Type>();
         private ObjectPoolHub<object> _keyedPools = new ObjectPoolHub<object>();
@@ -100,6 +100,16 @@ namespace PBBox.Core.Pooling
             return _pools.GetOrCreatePool(key, template, createPoolFunc);
         }
 
+        public TPool GetOrCreatePool<T, TPool>(Type key, Func<TPool> createPoolFunc = null) where TPool : class, IObjectPool<T> where T : class
+        {
+            return _pools.GetOrCreatePool<T, TPool>(key, createPoolFunc);
+        }
+
+        public TPool GetOrCreatePool<T, T2, TPool>(Type key, T2 template, Func<T2, TPool> createPoolFunc = null) where TPool : class, IObjectPool<T> where T : class
+        {
+            return _pools.GetOrCreatePool<T, T2, TPool>(key, template, createPoolFunc);
+        }
+
         public T Rent<T>(Type key, Func<IObjectPool<T>> createPoolFunc = null) where T : class
         {
             return _pools.Rent(key, createPoolFunc);
@@ -152,9 +162,19 @@ namespace PBBox.Core.Pooling
             return _keyedPools.GetOrCreatePool(key, createPoolFunc);
         }
 
-        public IObjectPool<T> GetOrCreatePool<T, T2>(object key, T2 template, Func<T2, IObjectPool<T>> createPoolFunc) where T: class
+        public IObjectPool<T> GetOrCreatePool<T, T2>(object key, T2 template, Func<T2, IObjectPool<T>> createPoolFunc) where T : class
         {
             return _keyedPools.GetOrCreatePool(key, template, createPoolFunc);
+        }
+
+        public TPool GetOrCreatePool<T, T2, TPool>(object key, T2 template, Func<T2, TPool> createPoolFunc = null) where TPool : class, IObjectPool<T> where T : class
+        {
+            return _keyedPools.GetOrCreatePool<T, T2, TPool>(key, template, createPoolFunc);
+        }
+        
+        public TPool GetOrCreatePool<T, TPool>(object key, Func<TPool> createPoolFunc = null) where TPool : class, IObjectPool<T> where T : class
+        {
+            return _keyedPools.GetOrCreatePool<T, TPool>(key, createPoolFunc);
         }
 
         public T Rent<T>(object key, Func<IObjectPool<T>> createPoolFunc = null) where T : class
@@ -212,6 +232,16 @@ namespace PBBox.Core.Pooling
         public IObjectPool<T> GetOrCreatePool<T, T2>(int key, T2 template, Func<T2, IObjectPool<T>> createPoolFunc) where T : class
         {
             return _intPools.GetOrCreatePool(key, template, createPoolFunc);
+        }
+
+        public TPool GetOrCreatePool<T, TPool>(int key, Func<TPool> createPoolFunc = null) where TPool : class, IObjectPool<T> where T : class
+        {
+            return _intPools.GetOrCreatePool<T, TPool>(key, createPoolFunc);
+        }
+
+        public TPool GetOrCreatePool<T, T2, TPool>(int key, T2 template, Func<T2, TPool> createPoolFunc = null) where TPool : class, IObjectPool<T> where T : class
+        {
+            return _intPools.GetOrCreatePool<T, T2, TPool>(key, template, createPoolFunc);
         }
 
         public T Rent<T>(int key, Func<IObjectPool<T>> createPoolFunc = null) where T : class

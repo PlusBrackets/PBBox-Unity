@@ -10,7 +10,7 @@ using System.Runtime.CompilerServices;
 namespace PBBox.Core.Pooling
 {
     /// <summary>
-    /// 对象池集合，用于根据键管理不同类型的对象池
+    /// 对象池集合，用于根据键管理不同类型的对象池，调用时如果是热路径，推荐先获取确定实现类型的Pool实例缓存后，再进行操作。
     /// </summary>
     public sealed class ObjectPoolHub<TKey> : IPoolHub<TKey>, IDisposable
     {
@@ -47,11 +47,11 @@ namespace PBBox.Core.Pooling
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private IObjectPool<T> GetPool<T>(TKey key) where T : class
+        private TPool GetPool<T, TPool>(TKey key) where TPool : class, IObjectPool<T> where T : class
         {
             if (_pools.TryGetValue(key, out var existingPool))
             {
-                if (existingPool is IObjectPool<T> typedPool)
+                if (existingPool is TPool typedPool)
                 {
                     if (!typedPool.IsDisposed)
                     {
@@ -70,9 +70,11 @@ namespace PBBox.Core.Pooling
             return null;
         }
 
-        public IObjectPool<T> GetOrCreatePool<T>(TKey key, Func<IObjectPool<T>> createPoolFunc = null) where T : class
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public TPool GetOrCreatePool<T, TPool>(TKey key, Func<TPool> createPoolFunc = null) where TPool : class, IObjectPool<T> where T : class
         {
-            var pool = GetPool<T>(key);
+            TPool pool = GetPool<T, TPool>(key);
             if (pool == null)
             {
                 pool = createPoolFunc?.Invoke();
@@ -92,9 +94,10 @@ namespace PBBox.Core.Pooling
             return pool;
         }
 
-        public IObjectPool<T> GetOrCreatePool<T, T2>(TKey key, T2 template, Func<T2, IObjectPool<T>> createPoolFunc = null) where T : class
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public TPool GetOrCreatePool<T, T2, TPool>(TKey key, T2 template, Func<T2, TPool> createPoolFunc = null) where TPool : class, IObjectPool<T> where T : class
         {
-            var pool = GetPool<T>(key);
+            TPool pool = GetPool<T, TPool>(key);
             if (pool == null)
             {
                 pool = createPoolFunc?.Invoke(template);
@@ -115,6 +118,15 @@ namespace PBBox.Core.Pooling
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public IObjectPool<T> GetOrCreatePool<T>(TKey key, Func<IObjectPool<T>> createPoolFunc = null) where T : class
+            => GetOrCreatePool<T, IObjectPool<T>>(key, createPoolFunc);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public IObjectPool<T> GetOrCreatePool<T, T2>(TKey key, T2 template, Func<T2, IObjectPool<T>> createPoolFunc = null) where T : class
+            => GetOrCreatePool<T, T2, IObjectPool<T>>(key, template, createPoolFunc);
+
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public T Rent<T>(TKey key, Func<IObjectPool<T>> createPoolFunc = null) where T : class
         {
             return GetOrCreatePool(key, createPoolFunc)?.Rent();
@@ -129,7 +141,7 @@ namespace PBBox.Core.Pooling
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Return<T>(TKey key, T obj) where T : class
         {
-            var pool = GetPool<T>(key);
+            var pool = GetPool<T, IObjectPool<T>>(key);
             if (pool != null)
             {
                 return pool.Return(obj);

@@ -64,6 +64,18 @@ namespace PBBox
         public static IObjectPool<T> GetOrCreatePool<T, T2>(this IPoolManager manager, T2 template, Func<T2, IObjectPool<T>> createPoolFunc = null) where T : class
             => manager.GetOrCreatePool(typeof(T), template, createPoolFunc);
         /// <summary>
+        /// 获取指定类型的对象池，如果对象池不存在则使用指定的工厂方法创建对象池
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static TPool GetOrCreatePool<T, TPool>(this IPoolManager manager, Func<TPool> createPoolFunc = null) where TPool : class, IObjectPool<T> where T : class
+            => manager.GetOrCreatePool<T, TPool>(typeof(T), createPoolFunc);
+        /// <summary>
+        /// 获取指定类型的对象池，如果对象池不存在则使用指定的工厂方法创建对象池
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static TPool GetOrCreatePool<T, T2, TPool>(this IPoolManager manager, T2 template, Func<T2, TPool> createPoolFunc = null) where TPool : class, IObjectPool<T> where T : class
+            => manager.GetOrCreatePool<T, T2, TPool>(typeof(T), template, createPoolFunc);
+        /// <summary>
         /// 从对象池中获取对象，如果对象池不存在则使用指定的工厂方法创建对象池
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

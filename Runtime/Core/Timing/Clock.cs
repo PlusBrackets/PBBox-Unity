@@ -36,7 +36,7 @@ namespace PBBox.Core.Timing
     /// <summary>
     /// 基础的时钟，允许用户手动设置和推进时间。
     /// </summary>
-    public class Clock : IClock, IDeltaClock, IUpdatableClock
+    public sealed class Clock : IClock, IDeltaClock, IUpdatableClock
     {
         private double _previous;
         private double _now;

@@ -16,7 +16,7 @@ namespace PBBox
         /// 设置对象池是否自动清理超时对象
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void SetAutoClearExpried(this ITimeoutCleanupPool pool, bool enable)
+        public static T SetAutoClearExpried<T>(this T pool, bool enable) where T : ITimeoutCleanupPool
         {
             if (enable)
             {
@@ -26,6 +26,7 @@ namespace PBBox
             {
                 ObjectPool.UnregisterAutoClearExpried(pool);
             }
+            return pool;
         }
 
         /// <summary>
@@ -55,7 +56,7 @@ namespace PBBox
         /// 尝试注销并释放对象池，如果对象池还有引用且未强制释放，则不会释放
         /// </summary>
         /// <param name="pool">要注销的对象池，如果为 null，则仅根据 key 查找</param>
-        public static bool TryUnregisterAndDisposePool<T>(this IPoolManager manager, IObjectPool<T> pool = null, bool forceDispose = false) where T: class
+        public static bool TryUnregisterAndDisposePool<T>(this IPoolManager manager, IObjectPool<T> pool = null, bool forceDispose = false) where T : class
         {
             if (!forceDispose)
             {
@@ -74,6 +75,9 @@ namespace PBBox
             return false;
         }
 
+        /// <summary>
+        /// 从对象池中租用一个对象，并返回对应的 PooledHandle。如果担心接口调用造成的开销，可以直接new PooledHandle(obj, pool)来避免接口调用。
+        /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledHandle<T> Rent<T>(this IObjectPool<T> pool, out T obj) where T : class
         {
