@@ -116,8 +116,8 @@ namespace PBBox.Core.Pooling
                 var pool = rawList[i];
                 if (pool != null)
                 {
-                    int maxDestroyCount = pool.ClearExpiredMaxDestroyCount;
-                    pool.ClearExpired(maxDestroyCount);
+                    //int maxDestroyCount = pool.ClearExpiredMaxDestroyCount;
+                    pool.ClearExpired();
                     _autoCleanupPoolIndex = i;
                     // 每次Tick只修剪一个对象池
                     break;
@@ -128,17 +128,27 @@ namespace PBBox.Core.Pooling
         /// <summary>
         /// 修剪所有过期的对象池中的对象。
         /// </summary>
-        /// <param name="maxDestroyCount">每个池清理完毕后检查的累计数量，小于等于0表示不限制；实际清理数可能超过该值。</param>
+        /// <param name="maxDestroyCount">总共可清理的最大数量, 小于等于0表示不限制</param>
         public static int ClearAllExpired(int maxDestroyCount = 0)
         {
             int totalDestroyed = 0;
-            maxDestroyCount = maxDestroyCount <= 0 ? int.MaxValue : maxDestroyCount;
-            foreach (var pool in _autoTrimPools)
+            if (maxDestroyCount <= 0 || maxDestroyCount == int.MaxValue)
             {
-                totalDestroyed += pool.ClearExpired(pool.ClearExpiredMaxDestroyCount);
-                if (totalDestroyed >= maxDestroyCount)
+
+                foreach (var pool in _autoTrimPools)
                 {
-                    break;
+                    totalDestroyed += pool.ClearExpired();
+                }
+            }
+            else
+            {
+                foreach (var pool in _autoTrimPools)
+                {
+                    totalDestroyed += pool.ClearExpired(maxDestroyCount - totalDestroyed);
+                    if (totalDestroyed >= maxDestroyCount)
+                    {
+                        break;
+                    }
                 }
             }
             return totalDestroyed;

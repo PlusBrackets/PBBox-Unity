@@ -130,10 +130,10 @@ namespace PBBox.Core.Pooling
         /// 池中对象的空闲超时时间，超过该时间未被使用的对象将被视为过期
         /// </summary>
         float IdleTimeout { get; }
-        /// <summary>
-        /// 获取每次清理过期对象时允许销毁的最大对象数量
-        /// </summary>
-        int ClearExpiredMaxDestroyCount { get; }
+        ///// <summary>
+        ///// 获取每次清理过期对象时允许销毁的最大对象数量
+        ///// </summary>
+        //int ClearExpiredMaxDestroyCount { get; }
         /// <summary>
         /// 是否开启自动修剪过期对象。
         /// </summary>

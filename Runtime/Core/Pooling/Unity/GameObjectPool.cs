@@ -49,7 +49,6 @@ namespace PBBox.Core.Pooling.Unity
 
         public IClock Clock => _pool.Clock;
         public float IdleTimeout => _pool.IdleTimeout;
-        public int ClearExpiredMaxDestroyCount => _pool.ClearExpiredMaxDestroyCount;
         bool ITimeoutCleanupPool.IsRegisteredAutoClearn { get; set; } = false;
 
         #endregion

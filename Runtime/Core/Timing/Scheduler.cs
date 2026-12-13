@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using PBBox.Core.Pooling;
 #if UNITY_5_3_OR_NEWER
 using Unity.Scripting.LifecycleManagement;
@@ -18,7 +19,7 @@ namespace PBBox.Core.Timing
 #if UNITY_5_3_OR_NEWER
     [AutoStaticsCleanup]
 #endif
-    public class Scheduler : IDisposable
+    public sealed partial class Scheduler : IDisposable
     {
         private static Lazy<ObjectPoolHub<object>> s_SharedItemPools = new Lazy<ObjectPoolHub<object>>(() => new ObjectPoolHub<object>());
 
@@ -51,7 +52,7 @@ namespace PBBox.Core.Timing
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private Handle CreateHandle(ItemBase item, double scheduleTime)
+        private Handle CreateHandle(TaskBase item, double scheduleTime)
         {
             var handle = new Handle(item, scheduleTime, _sequenceBase);
             unchecked
@@ -62,16 +63,42 @@ namespace PBBox.Core.Timing
             return handle;
         }
 
+        public SlimTaskHandle<bool> Delay(double delay)
+        {
+            var item = RentItem<EmptyTask>();
+            return CreateHandle(item, _clock.Now + delay).AsSlimTask();
+        }
+
+        public SlimTaskHandle<bool> Delay(double delay, CancellationToken token)
+        {
+            var item = RentItem<EmptyTask>();
+            return CreateHandle(item, _clock.Now + delay).AsSlimTask(token);
+        }
+
+        public SlimTaskHandle<bool> Delay(double delay, out Handle handle)
+        {
+            var item = RentItem<EmptyTask>();
+            handle = CreateHandle(item, _clock.Now + delay);
+            return handle.AsSlimTask();
+        }
+
+        public SlimTaskHandle<bool> Delay(double delay, out Handle handle, CancellationToken token)
+        {
+            var item = RentItem<EmptyTask>();
+            handle = CreateHandle(item, _clock.Now + delay);
+            return handle.AsSlimTask(token);
+        }
+
         public Handle Delay(Action callback, double delay)
         {
-            var item = RentItem<ItemNoCost>();
+            var item = RentItem<NoCostTask>();
             item.Action = callback;
             return CreateHandle(item, _clock.Now + delay);
         }
 
         public Handle Delay<T>(Action<T> callback, T context, double delay)
         {
-            var item = RentItem<ItemNoCost<T>>();
+            var item = RentItem<NoCostTask<T>>();
             item.Action = callback;
             item.Context = context;
             return CreateHandle(item, _clock.Now + delay);
@@ -79,7 +106,7 @@ namespace PBBox.Core.Timing
 
         public Handle Delay(Func<float> callbackWithCost, double delay)
         {
-            var item = RentItem<Item>();
+            var item = RentItem<CostTask>();
             item.Action = callbackWithCost;
             return CreateHandle(item, _clock.Now + delay);
 
@@ -87,14 +114,12 @@ namespace PBBox.Core.Timing
 
         public Handle Delay<T>(Func<T, float> callbackWithCost, T context, double delay)
         {
-            var item = RentItem<Item<T>>();
+            var item = RentItem<CostTask<T>>();
             item.Action = callbackWithCost;
             item.Context = context;
             return CreateHandle(item, _clock.Now + delay);
         }
 
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Tick()
         {
             var now = _clock.Now;
@@ -141,148 +166,5 @@ namespace PBBox.Core.Timing
             _itemPools = null;
         }
 
-        #region struct and classes
-        private class HandleComparer : IComparer<Handle>
-        {
-            public static readonly HandleComparer Instance = new HandleComparer();
-            public int Compare(Handle x, Handle y)
-            {
-                if (x.ScheduleTime < y.ScheduleTime) return -1;
-                if (x.ScheduleTime > y.ScheduleTime) return 1;
-                return x.Sequence.CompareTo(y.Sequence);
-            }
-        }
-
-        public struct Handle : IDisposable
-        {
-            private readonly int _version;
-            private readonly double _scheduleTime;
-            private readonly uint _sequence;
-            private ItemBase _item;
-
-            public double ScheduleTime => _scheduleTime;
-            public uint Sequence => _sequence;
-            public bool IsValid => _item != null && _item.Version == _version;
-
-            public Handle(ItemBase item, double scheduleTime, uint sequence)
-            {
-                _item = item;
-                _version = item.Version;
-                _scheduleTime = scheduleTime;
-                _sequence = sequence;
-            }
-
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            internal float Invoke()
-            {
-                return _item.InvokeAndReturnCost();
-            }
-
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public void Dispose()
-            {
-                if (_item != null && _item.Version == _version)
-                {
-                    _item.Release();
-                }
-                _item = null;
-            }
-        }
-
-        private class ItemNoCost<T> : ItemBase
-        {
-            public Action<T> Action;
-            public T Context;
-
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public override float InvokeAndReturnCost()
-            {
-                Action?.Invoke(Context);
-                return 0f;
-            }
-
-            protected override void OnRelease()
-            {
-                Action = null;
-                Context = default;
-            }
-        }
-
-        private class ItemNoCost : ItemBase
-        {
-            public Action Action;
-
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public override float InvokeAndReturnCost()
-            {
-                Action?.Invoke();
-                return 0f;
-            }
-
-            protected override void OnRelease()
-            {
-                Action = null;
-            }
-        }
-
-        private class Item<T> : ItemBase
-        {
-            public T Context;
-            public Func<T, float> Action;
-
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public override float InvokeAndReturnCost()
-            {
-                return Action?.Invoke(Context) ?? 0f;
-            }
-
-            protected override void OnRelease()
-            {
-                Context = default;
-                Action = null;
-            }
-        }
-
-        private class Item : ItemBase
-        {
-            public Func<float> Action;
-
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            public override float InvokeAndReturnCost()
-            {
-                return Action?.Invoke() ?? 0f;
-            }
-
-            protected override void OnRelease()
-            {
-                Action = null;
-            }
-
-        }
-
-        public abstract class ItemBase : IPoolHolder
-        {
-            protected IObjectPool _pool;
-            public int Version { get; protected set; } = 0;
-
-            public abstract float InvokeAndReturnCost();
-            protected abstract void OnRelease();
-
-            public virtual void Release()
-            {
-                Version++;
-                OnRelease();
-                if (_pool != null && !_pool.IsDisposed)
-                {
-                    _pool.Return(this);
-                }
-            }
-
-            public void BindPool(IObjectPool pool, object rentedObject)
-            {
-                _pool = pool;
-            }
-        }
-        #endregion
     }
 }

@@ -33,10 +33,6 @@ namespace PBBox.Core.Pooling
         public IClock Clock => _clock;
         bool ITimeoutCleanupPool.IsRegisteredAutoClearn { get; set; } = false;
         public float IdleTimeout => _idleTimeout;
-        public int ClearExpiredMaxDestroyCount
-        {
-            get => (int)(_expriedMaxDestroyRatio.HasValue ? Math.Min(Math.Max(_expriedMaxDestroyRatio.Value * _pool.Count, 1), _expriedMaxDestroyCount) : _expriedMaxDestroyCount);
-        }
         public int Count => _pool.Count + (_cachedItem.Item != null ? 1 : 0);
 
         public bool IsDisposed { get; private set; } = false;
@@ -294,11 +290,12 @@ namespace PBBox.Core.Pooling
             }
             double now = _clock.Now;
             int destroyedCount = 0;
-            maxDestroyCount = maxDestroyCount <= 0 ? int.MaxValue : maxDestroyCount;
+            var maxAllowedDestroyCount = _expriedMaxDestroyRatio.HasValue ? (int)Math.Min(Math.Max(_expriedMaxDestroyRatio.Value * _pool.Count, 1), _expriedMaxDestroyCount) : _expriedMaxDestroyCount;
+            maxAllowedDestroyCount = Math.Min(maxAllowedDestroyCount, maxDestroyCount <= 0 ? int.MaxValue : maxDestroyCount);
             for (int i = 0; i < _pool.Count; i++)
             {
                 var entry = _pool[i];
-                if (destroyedCount >= maxDestroyCount || !IsExpired(entry, now))
+                if (destroyedCount >= maxAllowedDestroyCount || !IsExpired(entry, now))
                 {
                     break;
                 }
@@ -309,7 +306,7 @@ namespace PBBox.Core.Pooling
             {
                 _pool.RemoveRange(0, destroyedCount);
             }
-            if (destroyedCount < maxDestroyCount && _pool.Count == 0 && _cachedItem.Item != null && IsExpired(_cachedItem, now))
+            if (destroyedCount < maxAllowedDestroyCount && _pool.Count == 0 && _cachedItem.Item != null && IsExpired(_cachedItem, now))
             {
                 DestroyObj(_cachedItem.Item);
                 destroyedCount++;

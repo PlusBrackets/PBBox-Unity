@@ -55,8 +55,72 @@ namespace PBBox
         {
         }
 
+        public static void FireAndForget(this ValueTask task, Action<Exception> onError)
+        {
+            if(task == null)
+            {
+                return;
+            }
+            var _ = ProcessValueTask(task, onError);
+        }
+
         public static void FireAndForget<T>(this ValueTask<T> task)
         {
+        }
+
+        public static void FireAndForget<T>(this ValueTask<T> task, Action<Exception> onError)
+        {
+            if(task == null)
+            {
+                return;
+            }
+            var _ = ProcessValueTask(task, onError);
+        }
+
+        private static async ValueTask ProcessValueTask(ValueTask task, Action<Exception> onError)
+        {
+            try
+            {
+                await task.ConfigureAwait(true);
+            }
+            catch (OperationCanceledException)
+            {
+                // Task was canceled, do nothing
+            }
+            catch (Exception ex)
+            {
+                if (onError != null)
+                {
+                    onError.Invoke(ex);
+                }
+                else
+                {
+                    Log.Error(ex);
+                }
+            }
+        }
+
+        private static async ValueTask ProcessValueTask<T>(ValueTask<T> task, Action<Exception> onError)
+        {
+            try
+            {
+                await task.ConfigureAwait(true);
+            }
+            catch (OperationCanceledException)
+            {
+                // Task was canceled, do nothing
+            }
+            catch (Exception ex)
+            {
+                if (onError != null)
+                {
+                    onError.Invoke(ex);
+                }
+                else
+                {
+                    Log.Error(ex);
+                }
+            }
         }
     }
 }
