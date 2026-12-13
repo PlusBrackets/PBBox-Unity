@@ -26,21 +26,34 @@ namespace PBBox.Core.Timing
 
         public struct Handle : IDisposable
         {
-            private readonly int _version;
-            private readonly double _scheduleTime;
-            private readonly uint _sequence;
             private TaskBase _item;
+            private readonly int _version;
+            public readonly double ScheduleTime;
+            public readonly uint Sequence;
+            public readonly float Delay;
+            internal float Elapsed;
+            internal CancellationToken CancellationToken;
 
-            public double ScheduleTime => _scheduleTime;
-            public uint Sequence => _sequence;
             public bool IsValid => _item != null && _item.Version == _version;
 
             public Handle(TaskBase item, double scheduleTime, uint sequence)
             {
                 _item = item;
                 _version = item.Version;
-                _scheduleTime = scheduleTime;
-                _sequence = sequence;
+                ScheduleTime = scheduleTime;
+                Sequence = sequence;
+                Delay = 0;
+                Elapsed = 0f;
+            }
+
+            public Handle(TaskBase item, float delay)
+            {
+                _item = item;
+                _version = item.Version;
+                ScheduleTime = 0;
+                Sequence = 0;
+                Delay = delay;
+                Elapsed = 0f;
             }
 
             public SlimTaskHandle<bool> AsSlimTask()
@@ -63,6 +76,7 @@ namespace PBBox.Core.Timing
                     _item.Release();
                 }
                 _item = null;
+                CancellationToken = default;
             }
         }
 

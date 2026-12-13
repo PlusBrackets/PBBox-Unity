@@ -23,6 +23,9 @@ namespace PBBox.Core.Timing
     {
         private static Lazy<ObjectPoolHub<object>> s_SharedItemPools = new Lazy<ObjectPoolHub<object>>(() => new ObjectPoolHub<object>());
 
+        private Handle[] _pendingTasks = new Handle[128];
+        private int _pendingTaskCount = 0;
+
         private IPoolHub<object> _itemPools;
         private readonly IClock _clock;
         private double _lastTickTime = float.PositiveInfinity;
@@ -37,6 +40,7 @@ namespace PBBox.Core.Timing
         {
             _clock = clock ?? Clocks.StopwatchCached;
             CostPerTick = costPerTick;
+            _lastTickTime = _clock.Now;
         }
 
         public Scheduler SetItemPoolHub(IPoolHub<object> itemPools)
@@ -66,13 +70,40 @@ namespace PBBox.Core.Timing
         public SlimTaskHandle<bool> Delay(double delay)
         {
             var item = RentItem<EmptyTask>();
-            return CreateHandle(item, _clock.Now + delay).AsSlimTask();
+            if (delay > 10)
+            {
+                return CreateHandle(item, _clock.Now + delay).AsSlimTask();
+            }
+            else
+            {   
+                Handle handle = new Handle(item, (float)delay);
+                if (_pendingTaskCount >= _pendingTasks.Length)
+                {
+                    Array.Resize(ref _pendingTasks, Math.Min(_pendingTasks.Length * 2, _pendingTasks.Length + 2048));
+                }
+                _pendingTasks[_pendingTaskCount++] = handle;
+                return handle.AsSlimTask();
+            }
         }
 
         public SlimTaskHandle<bool> Delay(double delay, CancellationToken token)
         {
             var item = RentItem<EmptyTask>();
-            return CreateHandle(item, _clock.Now + delay).AsSlimTask(token);
+            if (delay > 10)
+            {
+                return CreateHandle(item, _clock.Now + delay).AsSlimTask(token);
+            }
+            else
+            {
+                Handle handle = new Handle(item, (float)delay);
+                if (_pendingTaskCount >= _pendingTasks.Length)
+                {
+                    Array.Resize(ref _pendingTasks, Math.Min(_pendingTasks.Length * 2, _pendingTasks.Length + 2048));
+                }
+                handle.CancellationToken = token;
+                _pendingTasks[_pendingTaskCount++] = handle;
+                return handle.AsSlimTask();
+            }
         }
 
         public SlimTaskHandle<bool> Delay(double delay, out Handle handle)
@@ -127,8 +158,45 @@ namespace PBBox.Core.Timing
             {
                 return;
             }
+            float delta = (float)(now - _lastTickTime);
             _lastTickTime = now;
             float curCost = 0f;
+            for (int i = 0; i < _pendingTaskCount && curCost < CostPerTick; i++)
+            {
+                var handle = _pendingTasks[i];
+                if (handle.CancellationToken.IsCancellationRequested)
+                {
+                    handle.Dispose();
+                }
+                if (handle.IsValid)
+                {
+                    handle.Elapsed += delta;
+                    if (handle.Elapsed < handle.Delay)
+                    {
+                        _pendingTasks[i] = handle;
+                        continue;
+                    }
+                    try
+                    {
+                        curCost += handle.Invoke();
+                    }
+                    finally
+                    {
+                        handle.Dispose();
+                        _pendingTasks[i] = _pendingTasks[_pendingTaskCount - 1];
+                        _pendingTasks[_pendingTaskCount - 1] = default;
+                        _pendingTaskCount--;
+                        i--;
+                    }
+                }
+                else
+                {
+                    _pendingTasks[i] = _pendingTasks[_pendingTaskCount - 1];
+                    _pendingTasks[_pendingTaskCount - 1] = default;
+                    _pendingTaskCount--;
+                    i--;
+                }
+            }
             while (_scheduledSet.Count > 0 && curCost < CostPerTick)
             {
                 var handle = _scheduledSet.Min;
