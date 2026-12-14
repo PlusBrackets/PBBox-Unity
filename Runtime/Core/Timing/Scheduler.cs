@@ -8,195 +8,48 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using PBBox.Core.Pooling;
 
+#if UNITY_5_3_OR_NEWER
+using Unity.Scripting.LifecycleManagement;
+#endif
+
 namespace PBBox.Core.Timing
 {
     /// <summary>
-    /// 调度器，用于延迟执行任务并控制每次Tick的最大开销，需要自行Tick
+    /// 调度器，用于延迟执行任务并控制每次Tick的最大开销，实例需要自行Tick
     /// </summary>
+#if UNITY_5_3_OR_NEWER
+    [AutoStaticsCleanup]
+#endif
     public sealed partial class Scheduler : IDisposable
     {
-        private Handle[] _pendingTasks = new Handle[128];
-        private int _pendingTaskCount = 0;
-
         private readonly IClock _clock;
         private double _lastTickTime = float.PositiveInfinity;
-        private uint _sequenceBase = 0;
-        //TODO 等unity支持core clr后用PriorityQueue代替
-        private SortedSet<Handle> _scheduledSet = new SortedSet<Handle>(HandleComparer.Instance);
-        public float CostPerTick { get; set; } = float.PositiveInfinity;
+       
         public IClock Clock => _clock;
         public bool IsDisposed { get; private set; } = false;
 
-        public Scheduler(IClock clock, float costPerTick = float.PositiveInfinity)
+        public Scheduler(IClock clock, int delayBufferCapacity = 64, int untilBufferCapacity = 32)
         {
             _clock = clock ?? Clocks.StopwatchCached;
-            CostPerTick = costPerTick;
+            _pendingDelayTasks = new DelayHandle[delayBufferCapacity];
+            _pendingUntilTasks = new UntilHandle[untilBufferCapacity];
+            _tickingDelayTasks = new DelayHandle[12];
             _lastTickTime = _clock.Now;
         }
 
+        partial void TickDelayTasks(float delta);
+        partial void TickSparseDelayTasks(double now);
+        partial void TickUntilTasks();
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private Handle CreateHandle(TaskBase item, double scheduleTime)
-        {
-            var handle = new Handle(item, scheduleTime, _sequenceBase);
-            unchecked
-            {
-                _sequenceBase++;
-            }
-            _scheduledSet.Add(handle);
-            return handle;
-        }
-
-        public SlimTaskHandle<bool> Delay(double delay)
-        {
-            var item = RentEmptyTask();
-            if (delay > 10)
-            {
-                return CreateHandle(item, _clock.Now + delay).AsSlimTask();
-            }
-            else
-            {   
-                Handle handle = new Handle(item, (float)delay);
-                if (_pendingTaskCount >= _pendingTasks.Length)
-                {
-                    Array.Resize(ref _pendingTasks, Math.Min(_pendingTasks.Length * 2, _pendingTasks.Length + 2048));
-                }
-                _pendingTasks[_pendingTaskCount++] = handle;
-                return handle.AsSlimTask();
-            }
-        }
-
-        public SlimTaskHandle<bool> Delay(double delay, CancellationToken token)
-        {
-            var item = RentEmptyTask();
-            if (delay > 10)
-            {
-                return CreateHandle(item, _clock.Now + delay).AsSlimTask(token);
-            }
-            else
-            {
-                Handle handle = new Handle(item, (float)delay);
-                if (_pendingTaskCount >= _pendingTasks.Length)
-                {
-                    Array.Resize(ref _pendingTasks, Math.Min(_pendingTasks.Length * 2, _pendingTasks.Length + 2048));
-                }
-                handle.CancellationToken = token;
-                _pendingTasks[_pendingTaskCount++] = handle;
-                return handle.AsSlimTask();
-            }
-        }
-
-        public SlimTaskHandle<bool> Delay(double delay, out Handle handle)
-        {
-            var item = RentEmptyTask();
-            handle = CreateHandle(item, _clock.Now + delay);
-            return handle.AsSlimTask();
-        }
-
-        public SlimTaskHandle<bool> Delay(double delay, out Handle handle, CancellationToken token)
-        {
-            var item = RentEmptyTask();
-            handle = CreateHandle(item, _clock.Now + delay);
-            return handle.AsSlimTask(token);
-        }
-
-        public Handle Delay(Action callback, double delay)
-        {
-            var item = RentNoCostTask();
-            item.Action = callback;
-            return CreateHandle(item, _clock.Now + delay);
-        }
-
-        public Handle Delay<T>(Action<T> callback, T context, double delay)
-        {
-            var item = RentNoCostTask<T>();
-            item.Action = callback;
-            item.Context = context;
-            return CreateHandle(item, _clock.Now + delay);
-        }
-
-        public Handle Delay(Func<float> callbackWithCost, double delay)
-        {
-            var item = RentCostTask();
-            item.Action = callbackWithCost;
-            return CreateHandle(item, _clock.Now + delay);
-
-        }
-
-        public Handle Delay<T>(Func<T, float> callbackWithCost, T context, double delay)
-        {
-            var item = RentCostTask<T>();
-            item.Action = callbackWithCost;
-            item.Context = context;
-            return CreateHandle(item, _clock.Now + delay);
-        }
 
         public void Tick()
         {
             var now = _clock.Now;
-            if (_lastTickTime == now)
-            {
-                return;
-            }
             float delta = (float)(now - _lastTickTime);
             _lastTickTime = now;
-            float curCost = 0f;
-            for (int i = 0; i < _pendingTaskCount && curCost < CostPerTick; i++)
-            {
-                var handle = _pendingTasks[i];
-                if (handle.CancellationToken.IsCancellationRequested)
-                {
-                    handle.Dispose();
-                }
-                if (handle.IsValid)
-                {
-                    handle.Elapsed += delta;
-                    if (handle.Elapsed < handle.Delay)
-                    {
-                        _pendingTasks[i] = handle;
-                        continue;
-                    }
-                    try
-                    {
-                        curCost += handle.Invoke();
-                    }
-                    finally
-                    {
-                        handle.Dispose();
-                        _pendingTasks[i] = _pendingTasks[_pendingTaskCount - 1];
-                        _pendingTasks[_pendingTaskCount - 1] = default;
-                        _pendingTaskCount--;
-                        i--;
-                    }
-                }
-                else
-                {
-                    _pendingTasks[i] = _pendingTasks[_pendingTaskCount - 1];
-                    _pendingTasks[_pendingTaskCount - 1] = default;
-                    _pendingTaskCount--;
-                    i--;
-                }
-            }
-            while (_scheduledSet.Count > 0 && curCost < CostPerTick)
-            {
-                var handle = _scheduledSet.Min;
-                if (handle.ScheduleTime > now)
-                {
-                    break;
-                }
-                _scheduledSet.Remove(handle);
-                if (handle.IsValid)
-                {
-                    try
-                    {
-                        curCost += handle.Invoke();
-                    }
-                    finally
-                    {
-                        handle.Dispose();
-                    }
-                }
-            }
+            TickDelayTasks(delta);
+            TickSparseDelayTasks(now);
+            TickUntilTasks();
         }
 
         public void Dispose()
@@ -211,7 +64,170 @@ namespace PBBox.Core.Timing
                 handle.Dispose();
             }
             _scheduledSet = null;
+            foreach (var handle in _pendingDelayTasks)
+            {
+                handle.Dispose();
+            }
+            _pendingDelayTasks = null;
+            foreach(var handle in _pendingUntilTasks)
+            {
+                handle.Dispose();
+            }
+            _pendingUntilTasks = null;
         }
 
+
+        #region Static Pool
+        private static LinkedPoolLite<NoCostTask> s_SharedNoCostTaskPool = CreatePool<NoCostTask>();
+        private static LinkedPoolLite<CostTask> s_SharedCostTaskPool = CreatePool<CostTask>();
+        private static LinkedPoolLite<EmptyTask> s_SharedEmptyTaskPool = CreatePool<EmptyTask>();
+        //? 先使用字典，若发现泛型类型转换的性能瓶颈，可考虑直接将静态共享池放入泛型TaskBase类型里
+        private static readonly Dictionary<Type, IObjectPool> s_SharedTaskPoolDict = new Dictionary<Type, IObjectPool>();
+
+        private static LinkedPoolLite<T> CreatePool<T>() where T : ScheduleTaskBase, ILinkedPoolEntry<T>, new()
+        {
+            return new LinkedPoolLite<T>(CreateTask<T>).SetAutoClearExpried(true);
+        }
+
+        private static T CreateTask<T>(IObjectPool pool) where T : ScheduleTaskBase, new()
+        {
+            var instance = new T();
+            instance.BindPool(pool, instance);
+            return instance;
+        }
+
+        private static NoCostTask RentNoCostTask()
+            => s_SharedNoCostTaskPool.Rent();
+
+        private static CostTask RentCostTask()
+            => s_SharedCostTaskPool.Rent();
+            
+        private static EmptyTask RentEmptyTask()
+            => s_SharedEmptyTaskPool.Rent();
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static NoCostTask<T> RentNoCostTask<T>()
+        {
+            var type = typeof(NoCostTask<T>);
+            if (!s_SharedTaskPoolDict.TryGetValue(type, out var pool))
+            {
+                pool = new LinkedPoolLite<NoCostTask<T>>(CreateTask<NoCostTask<T>>);
+                s_SharedTaskPoolDict[type] = pool;
+            }
+            return ((LinkedPoolLite<NoCostTask<T>>)pool).Rent();
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static CostTask<T> RentCostTask<T>()
+        {
+            var type = typeof(CostTask<T>);
+            if (!s_SharedTaskPoolDict.TryGetValue(type, out var pool))
+            {
+                pool = new LinkedPoolLite<CostTask<T>>(CreateTask<CostTask<T>>);
+                s_SharedTaskPoolDict[type] = pool;
+            }
+            return ((LinkedPoolLite<CostTask<T>>)pool).Rent();
+        }
+        #endregion
+
+        #region Task Class
+
+        private sealed class NoCostTask<T> : ScheduleTaskBase, ILinkedPoolEntry<NoCostTask<T>>
+        {
+            public NoCostTask<T> Next { get; set; }
+            public Func<T, bool> Condition;
+            public Action<T> Action;
+            public T Context;
+
+            public override bool IsConditionMet() => Condition.Invoke(Context);
+
+            protected override float OnInvokeAndReturnCost()
+            {
+                Action?.Invoke(Context);
+                return 0f;
+            }
+
+            protected override void OnRelease()
+            {
+                Action = null;
+                Context = default;
+                Condition = null;
+            }
+        }
+
+        private sealed class NoCostTask : ScheduleTaskBase, ILinkedPoolEntry<NoCostTask>
+        {
+            public NoCostTask Next { get; set; }
+            public Func<bool> Condition;
+            public Action Action;
+
+            public override bool IsConditionMet() => Condition.Invoke();
+
+            protected override float OnInvokeAndReturnCost()
+            {
+                Action?.Invoke();
+                return 0f;
+            }
+
+            protected override void OnRelease()
+            {
+                Action = null;
+                Condition = null;
+            }
+        }
+
+        private sealed class CostTask<T> : ScheduleTaskBase, ILinkedPoolEntry<CostTask<T>>
+        {
+            public CostTask<T> Next { get; set; }
+            public T Context;
+            public Func<T, bool> Condition;
+            public Func<T, float> Action;
+
+            public override bool IsConditionMet() => Condition.Invoke(Context);
+
+            protected override float OnInvokeAndReturnCost()
+            {
+                return Action?.Invoke(Context) ?? 0f;
+            }
+
+            protected override void OnRelease()
+            {
+                Context = default;
+                Action = null;
+                Condition = null;
+            }
+        }
+
+        private sealed class CostTask : ScheduleTaskBase, ILinkedPoolEntry<CostTask>
+        {
+            public CostTask Next { get; set; }
+            public Func<bool> Condition;
+            public Func<float> Action;
+
+            public override bool IsConditionMet() => Condition.Invoke();
+
+            protected override float OnInvokeAndReturnCost()
+            {
+                return Action?.Invoke() ?? 0f;
+            }
+
+            protected override void OnRelease()
+            {
+                Action = null;
+                Condition = null;
+            }
+
+        }
+
+        private sealed class EmptyTask : ScheduleTaskBase, ILinkedPoolEntry<EmptyTask>
+        {
+            public EmptyTask Next { get; set; }
+
+            public override bool IsConditionMet() => true;
+
+            protected override float OnInvokeAndReturnCost() => 0f;
+            protected override void OnRelease() { }
+        }
+        #endregion
     }
 }

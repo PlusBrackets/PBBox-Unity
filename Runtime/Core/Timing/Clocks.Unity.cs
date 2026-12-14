@@ -12,19 +12,33 @@ namespace PBBox.Core.Timing
     public static partial class Clocks
     {
         private static Clock _unityUnscaleTime = new Clock();
+        private static Clock _unityFixedTime = new Clock();
+        private static Clock _unityFixedUnscaleTime = new Clock();
 
         /// <summary>
         /// 一个基于游戏非缩放时间的时钟实例
         /// </summary>
-        public static IDeltaClock UnityUnscaleTime => _unityUnscaleTime;
+        public static IDeltaClock GameUnscaleTime => _unityUnscaleTime;
+        /// <summary>
+        /// 一个基于游戏固定时间的时钟实例
+        /// </summary>
+        public static IDeltaClock FixedTime => _unityFixedTime;
+        /// <summary>
+        /// 一个基于游戏固定非缩放时间的时钟实例
+        /// </summary>
+        public static IDeltaClock FixedUnscaleTime => _unityFixedUnscaleTime;
         
         static partial void UpdateOtherClocks(in FrameUpdateEvent ev)
         {
             _unityUnscaleTime.Update(ev.UnscaledTotalTime);
+            Schedule.TickOtherStatics();
         }
         
         internal static void UpdateFixedClocks(in FrameUpdateEvent ev)
         {
+            _unityFixedTime.Update(ev.TotalTime);
+            _unityFixedUnscaleTime.Update(ev.UnscaledTotalTime);
+            Schedule.TickFixedUpdateStatics();
         }
     }
 }

@@ -7,14 +7,9 @@ using PBBox.Core.Timing;
 
 namespace PBBox.Core.Pooling
 {
-    //public interface ILinkedPoolEntry<T> where T : class, ILinkedPoolEntry<T>
-    //{
-    //    T Next { get; set; }
-    //}
-
-    public abstract class LinkedPoolEntry<T> where T : LinkedPoolEntry<T>
+    public interface ILinkedPoolEntry<T> where T : class, ILinkedPoolEntry<T>
     {
-        protected internal T Next { get; set; }
+        T Next { get; set; }
     }
 
     /// <summary>
@@ -22,7 +17,7 @@ namespace PBBox.Core.Pooling
     /// <para>使用单向链表实现，可避免超大量对象时的数组分配问题。</para>
     /// <para>一般情况下和ObjectPool的性能差别不大，可作为自定义可过时清理的快速pool的实现参考</para>
     /// </summary>
-    public sealed class LinkedPoolLite<T> : IObjectPool<T>, ITimeoutCleanupPool where T : LinkedPoolEntry<T>
+    public sealed class LinkedPoolLite<T> : IObjectPool<T>, ITimeoutCleanupPool where T : class, ILinkedPoolEntry<T>
     {
         private readonly Func<LinkedPoolLite<T>, T> _createFunc;
 

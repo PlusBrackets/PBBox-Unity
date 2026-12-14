@@ -41,10 +41,6 @@ namespace PBBox.Core.Timing
         /// 一个基于系统UTC时间的缓存时钟实例，每帧自动更新一次缓存
         /// </summary>
         public static IDeltaClock DateTimeCached => _dateTimeCached;
-        /// <summary>
-        /// 一个基于指定时钟的调度器实例，负责延迟执行任务. 有1000f的每帧时间片消耗限制
-        /// </summary>
-        public static Scheduler Scheduler { get; private set; } = new Scheduler(StopwatchCached, 1000f);
 
         internal static void UpdateClocks(in FrameUpdateEvent ev)
         {
@@ -52,7 +48,7 @@ namespace PBBox.Core.Timing
             _stopwatchCached.Update(Stopwatch.Now);
             _dateTimeCached.Update(DateTime.Now);
             UpdateOtherClocks(ev);
-            Scheduler.Tick();
+            Schedule.TickStatics();
         }
 
         static partial void UpdateOtherClocks(in FrameUpdateEvent ev);
@@ -76,7 +72,9 @@ namespace PBBox.Core.Timing
             DateTime,
             DateTimeCached,
 #if UNITY_5_3_OR_NEWER
-            UnityUnscaleTime = 100,
+            GameUnscaleTime = 100,
+            FixedTime = 101,
+            FixedUnscaleTime = 102,
 #endif
             Custom = 200
         }
@@ -93,7 +91,9 @@ namespace PBBox.Core.Timing
                 ClockType.DateTime => DateTime,
                 ClockType.DateTimeCached => DateTimeCached,
 #if UNITY_5_3_OR_NEWER
-                ClockType.UnityUnscaleTime => UnityUnscaleTime,
+                ClockType.GameUnscaleTime => GameUnscaleTime,
+                ClockType.FixedTime => FixedTime,
+                ClockType.FixedUnscaleTime => FixedUnscaleTime,
 #endif
                 ClockType.Custom => customClock,
                 _ => null,

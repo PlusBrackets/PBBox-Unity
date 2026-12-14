@@ -244,7 +244,7 @@ namespace PBBox
             return Do(async () =>
             {
                 //delayTimer.UseUnscaleTime = useUnscaleTime;
-                delayTimer.ChangeClock(useUnscaleTime ? Clocks.UnityUnscaleTime : Clocks.GameTime);
+                delayTimer.ChangeClock(useUnscaleTime ? Clocks.GameUnscaleTime : Clocks.GameTime);
                 delayTimer.Start(second);
                 //await delayTimer.WaitForEnd();
                 // while (!delayTimer.IsOver())
@@ -290,7 +290,7 @@ namespace PBBox
             return Do(async ()=>{
                 int times = 0;
                 //delayTimer.UseUnscaleTime = useUnscaleTime;
-                delayTimer.ChangeClock(useUnscaleTime ? Clocks.UnityUnscaleTime : Clocks.GameTime);
+                delayTimer.ChangeClock(useUnscaleTime ? Clocks.GameUnscaleTime : Clocks.GameTime);
         
                 while (canLoop(times) && isActing)
                 {
