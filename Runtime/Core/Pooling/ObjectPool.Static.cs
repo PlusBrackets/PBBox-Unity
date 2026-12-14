@@ -153,6 +153,13 @@ namespace PBBox.Core.Pooling
             }
             return totalDestroyed;
         }
+
+        public static int CaculateExpriedMaxAllowedDestroyCount(int poolCount, float? expriedMaxDestroyRatio, int expriedMaxDestroyCount, int maxDestroyCount)
+        {
+            var maxAllowedDestroyCount = expriedMaxDestroyRatio.HasValue ? (int)Math.Min(Math.Max(expriedMaxDestroyRatio.Value * poolCount, 1), expriedMaxDestroyCount) : expriedMaxDestroyCount;
+            return Math.Min(maxAllowedDestroyCount, maxDestroyCount <= 0 ? int.MaxValue : maxDestroyCount);
+        }
+
         #endregion
 
         internal static ObjectPool<T> CreateGenericFactoryInternal<T>() where T : class, new()

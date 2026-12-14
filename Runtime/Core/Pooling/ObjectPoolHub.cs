@@ -19,6 +19,12 @@ namespace PBBox.Core.Pooling
 
         public bool IsDisposed { get; private set; } = false;
 
+        public ObjectPoolHub<TKey> WithRegisterPool(TKey key, IObjectPool pool)
+        {
+            RegisterPool(key, pool);
+            return this;
+        }
+
         public bool RegisterPool(TKey key, IObjectPool pool)
         {
             if (_pools.TryAdd(key, pool))

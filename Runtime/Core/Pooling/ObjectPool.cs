@@ -10,7 +10,7 @@ using PBBox.Core.Timing;
 namespace PBBox.Core.Pooling
 {
     /// <summary>
-    /// <para>基础的对象池实现，支持空闲对象过期和自动修剪</para>
+    /// <para>基础的通用对象池实现，支持空闲对象过期和自动修剪</para>
     /// <para>对象本身可通过实现IPoolRentHandler, IPoolReturnHandler, IPoolHolder接口参与对象池的租用和归还流程</para>
     /// </summary>
     /// <typeparam name="T"></typeparam>
@@ -27,16 +27,17 @@ namespace PBBox.Core.Pooling
         private Entry _cachedItem;
         private IClock _clock;
         private float _idleTimeout;
+        // 每次修剪时最大销毁对象数量
         private int _expriedMaxDestroyCount;
+        // 每次修剪时最大销毁对象比例，null表示不使用比例
         private float? _expriedMaxDestroyRatio;
 
-        public IClock Clock => _clock;
-        bool ITimeoutCleanupPool.IsRegisteredAutoClearn { get; set; } = false;
-        public float IdleTimeout => _idleTimeout;
         public int Count => _pool.Count + (_cachedItem.Item != null ? 1 : 0);
-
         public bool IsDisposed { get; private set; } = false;
 
+        public IClock Clock => _clock;
+        public float IdleTimeout => _idleTimeout;
+        bool ITimeoutCleanupPool.IsRegisteredAutoClearn { get; set; } = false;
         #endregion
 
         #region Constructors
@@ -108,8 +109,8 @@ namespace PBBox.Core.Pooling
         public ObjectPool<T> SetTimeoutParams(ObjectPoolParams poolParams, bool applyAutoClearSetting = true)
         {
 
-            _idleTimeout = poolParams.IdleTimeoutSec; 
-            _clock = Clocks.GetClock(poolParams.ClockType, Clocks.StopwatchCached);
+            _idleTimeout = poolParams.IdleTimeoutSec;
+            _clock = Clocks.GetClock(poolParams.ClockType) ?? Clocks.StopwatchCached;
             _expriedMaxDestroyCount = poolParams.ExpriedMaxDestroyCount;
             _expriedMaxDestroyRatio = poolParams.ExpriedMaxDestroyRatio > 0f ? poolParams.ExpriedMaxDestroyRatio : null;
             if (applyAutoClearSetting)

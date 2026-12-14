@@ -32,6 +32,7 @@ namespace PBBox.Core.Timing
         private T _result;
         private Exception _error;
         public Exception Error => _error;
+        private bool _isAutoReturnPool = false;
 
         private Action<SlimTaskCompletionSource<T>> _onResultComsumed;
         internal SlimTaskCompletionSource<T> Next;
@@ -56,28 +57,24 @@ namespace PBBox.Core.Timing
             return sourceVersion != Version || _completed;
         }
 
-        public static SlimTaskCompletionSource<T> Rent()
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static SlimTaskCompletionSource<T> Rent(bool autoReturn)
         {
-            return s_SharedPool.Rent();
+            var instance = s_SharedPool.Rent();
+            instance._isAutoReturnPool = autoReturn;
+            return instance;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Return(SlimTaskCompletionSource<T> instance)
         {
             instance.Reset();
+            instance._isAutoReturnPool = false;
             s_SharedPool.Return(instance);
         }
 
         /// <summary>
-        /// 相当于调用 OnResultConsumed(Return)
-        /// </summary>
-        public SlimTaskCompletionSource<T> SetAutoReturnOnConsumed()
-        {
-            _onResultComsumed = Return;
-            return this;
-        }
-
-        /// <summary>
-        /// 设置在结果被消费后的回调，通常用于将对象返回池。触发一次或Reset后即清空。
+        /// 设置在结果被消费后的回调，触发一次或Reset后即清空。
         /// </summary>
         public SlimTaskCompletionSource<T> OnResultConsumed(Action<SlimTaskCompletionSource<T>> callback)
         {
@@ -211,6 +208,10 @@ namespace PBBox.Core.Timing
                 var callback = _onResultComsumed;
                 _onResultComsumed = null;
                 callback?.Invoke(this);
+                if (_isAutoReturnPool)
+                {
+                   Return(this);
+                }
             }
         }
 

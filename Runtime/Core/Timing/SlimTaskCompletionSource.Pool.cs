@@ -16,7 +16,7 @@ namespace PBBox.Core.Timing
         private SlimTaskCompletionSource<T> _linkedHead;
         private int _unusedCount = 0;
         private double _lastUnusedTime = double.PositiveInfinity;
-        private readonly IClock _clock = Clocks.StopwatchCached;
+        private readonly Clock _clock = Clocks.StopwatchCached as Clock;
 
         public bool IsDisposed { get; private set; }
         public int Count => _linkedCount;
