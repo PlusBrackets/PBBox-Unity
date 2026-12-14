@@ -7,26 +7,17 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using PBBox.Core.Pooling;
-#if UNITY_5_3_OR_NEWER
-using Unity.Scripting.LifecycleManagement;
-#endif
 
 namespace PBBox.Core.Timing
 {
     /// <summary>
     /// 调度器，用于延迟执行任务并控制每次Tick的最大开销，需要自行Tick
     /// </summary>
-#if UNITY_5_3_OR_NEWER
-    [AutoStaticsCleanup]
-#endif
     public sealed partial class Scheduler : IDisposable
     {
-        private static Lazy<ObjectPoolHub<object>> s_SharedItemPools = new Lazy<ObjectPoolHub<object>>(() => new ObjectPoolHub<object>());
-
         private Handle[] _pendingTasks = new Handle[128];
         private int _pendingTaskCount = 0;
 
-        private IPoolHub<object> _itemPools;
         private readonly IClock _clock;
         private double _lastTickTime = float.PositiveInfinity;
         private uint _sequenceBase = 0;
@@ -43,17 +34,6 @@ namespace PBBox.Core.Timing
             _lastTickTime = _clock.Now;
         }
 
-        public Scheduler SetItemPoolHub(IPoolHub<object> itemPools)
-        {
-            _itemPools = itemPools;
-            return this;
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private T RentItem<T>() where T : class, new()
-        {
-            return (_itemPools ?? s_SharedItemPools.Value).RentGeneric<T, Type>(typeof(T));
-        }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private Handle CreateHandle(TaskBase item, double scheduleTime)
@@ -69,7 +49,7 @@ namespace PBBox.Core.Timing
 
         public SlimTaskHandle<bool> Delay(double delay)
         {
-            var item = RentItem<EmptyTask>();
+            var item = RentEmptyTask();
             if (delay > 10)
             {
                 return CreateHandle(item, _clock.Now + delay).AsSlimTask();
@@ -88,7 +68,7 @@ namespace PBBox.Core.Timing
 
         public SlimTaskHandle<bool> Delay(double delay, CancellationToken token)
         {
-            var item = RentItem<EmptyTask>();
+            var item = RentEmptyTask();
             if (delay > 10)
             {
                 return CreateHandle(item, _clock.Now + delay).AsSlimTask(token);
@@ -108,28 +88,28 @@ namespace PBBox.Core.Timing
 
         public SlimTaskHandle<bool> Delay(double delay, out Handle handle)
         {
-            var item = RentItem<EmptyTask>();
+            var item = RentEmptyTask();
             handle = CreateHandle(item, _clock.Now + delay);
             return handle.AsSlimTask();
         }
 
         public SlimTaskHandle<bool> Delay(double delay, out Handle handle, CancellationToken token)
         {
-            var item = RentItem<EmptyTask>();
+            var item = RentEmptyTask();
             handle = CreateHandle(item, _clock.Now + delay);
             return handle.AsSlimTask(token);
         }
 
         public Handle Delay(Action callback, double delay)
         {
-            var item = RentItem<NoCostTask>();
+            var item = RentNoCostTask();
             item.Action = callback;
             return CreateHandle(item, _clock.Now + delay);
         }
 
         public Handle Delay<T>(Action<T> callback, T context, double delay)
         {
-            var item = RentItem<NoCostTask<T>>();
+            var item = RentNoCostTask<T>();
             item.Action = callback;
             item.Context = context;
             return CreateHandle(item, _clock.Now + delay);
@@ -137,7 +117,7 @@ namespace PBBox.Core.Timing
 
         public Handle Delay(Func<float> callbackWithCost, double delay)
         {
-            var item = RentItem<CostTask>();
+            var item = RentCostTask();
             item.Action = callbackWithCost;
             return CreateHandle(item, _clock.Now + delay);
 
@@ -145,7 +125,7 @@ namespace PBBox.Core.Timing
 
         public Handle Delay<T>(Func<T, float> callbackWithCost, T context, double delay)
         {
-            var item = RentItem<CostTask<T>>();
+            var item = RentCostTask<T>();
             item.Action = callbackWithCost;
             item.Context = context;
             return CreateHandle(item, _clock.Now + delay);
@@ -231,7 +211,6 @@ namespace PBBox.Core.Timing
                 handle.Dispose();
             }
             _scheduledSet = null;
-            _itemPools = null;
         }
 
     }
