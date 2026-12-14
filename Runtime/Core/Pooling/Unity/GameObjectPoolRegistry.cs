@@ -4,10 +4,20 @@
  --------------------------------------------------------*/
 #if UNITY_5_3_OR_NEWER
 using System.Threading;
+using PBBox.Attributes.Unity;
 using UnityEngine;
 
 namespace PBBox.Core.Pooling.Unity
 {
+    /// <summary>
+    /// 游戏对象池的来源接口，用于提供对象池的实例
+    /// </summary>
+    /// <typeparam name="Tkey"></typeparam>
+    public interface IGameObjectPoolSource<Tkey>
+    {
+        IPoolHub<Tkey> GetSource();
+    }
+
     /// <summary>
     /// <para>游戏对象池注册表，用于按生命周期管理Unity游戏对象池</para>
     /// <para>该组件会根据生命周期自动注册和注销游戏对象池，支持异步预创建和引用计数管理</para>
@@ -25,6 +35,9 @@ namespace PBBox.Core.Pooling.Unity
         private bool _dontDestroyOnLoad = false;
         [SerializeField, Tooltip("对象池空闲对象的根节点")]
         private Transform _idleRoot;
+        [Tooltip("对象池的来源，空则取PBBox的IPoolManager.Instance")]
+        [SerializeField, SerializeReference, SerializeRefSelector(typeof(IGameObjectPoolSource<object>))]
+        private IGameObjectPoolSource<object> _poolSource = null;
 
         private CancellationTokenSource _cancellationTokenSource = new CancellationTokenSource();
         private bool _isRegistered = false;
@@ -144,7 +157,7 @@ namespace PBBox.Core.Pooling.Unity
         {
             if (_hub == null)
             {
-                _hub = IPoolManager.Instance;
+                _hub = _poolSource?.GetSource() ?? IPoolManager.Instance;
             }
             return _hub;
         }
