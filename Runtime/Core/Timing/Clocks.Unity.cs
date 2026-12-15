@@ -31,14 +31,12 @@ namespace PBBox.Core.Timing
         static partial void UpdateOtherClocks(in FrameUpdateEvent ev)
         {
             _unityUnscaleTime.Update(ev.UnscaledTotalTime);
-            Schedule.TickOtherStatics();
         }
         
         internal static void UpdateFixedClocks(in FrameUpdateEvent ev)
         {
             _unityFixedTime.Update(ev.TotalTime);
             _unityFixedUnscaleTime.Update(ev.UnscaledTotalTime);
-            Schedule.TickFixedUpdateStatics();
         }
     }
 }

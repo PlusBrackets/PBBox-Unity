@@ -48,7 +48,6 @@ namespace PBBox.Core.Timing
             _stopwatchCached.Update(Stopwatch.Now);
             _dateTimeCached.Update(DateTime.Now);
             UpdateOtherClocks(ev);
-            Schedule.TickStatics();
         }
 
         static partial void UpdateOtherClocks(in FrameUpdateEvent ev);

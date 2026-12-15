@@ -33,6 +33,19 @@ namespace PBBox.Core.Timing
                 return _source.GetValueTask();
             }
         }
+
+        public ValueTask ValueTaskNonGeneric
+        {
+            get
+            {
+                if (_source.Version != _version)
+                {
+                    throw new InvalidOperationException("The task's version is invalid.");
+                }
+                return _source.GetValueTaskNonGeneric();
+            }
+        }
+        
         /// <summary>
         /// 指示该任务是否未被发出过，为true时调用ValueTask将是第一次发出
         /// </summary>

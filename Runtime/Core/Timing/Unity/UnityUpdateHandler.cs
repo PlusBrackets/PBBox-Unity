@@ -6,21 +6,21 @@
 using PBBox.Core.Timing;
 using UnityEngine;
 
-namespace PBBox.Core.Events.Unity
+namespace PBBox.Core.Timing.Unity
 {
     [DisallowMultipleComponent, AddComponentMenu("")]
-    internal class UnityLifecyclePublisher : MonoBehaviour
+    internal class UnityUpdateHandler : MonoBehaviour
     {
-        private static UnityLifecyclePublisher _instance;
+        private static UnityUpdateHandler _instance;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Initialize()
         {
             if (_instance == null)
             {
-                GameObject go = new GameObject("GameLifecyclePublisher");
+                GameObject go = new GameObject("UnityUpdateHandler");
                 go.hideFlags = HideFlags.HideAndDontSave;
-                _instance = go.AddComponent<UnityLifecyclePublisher>();
+                _instance = go.AddComponent<UnityUpdateHandler>();
                 DontDestroyOnLoad(go);
             }
         }
@@ -34,24 +34,20 @@ namespace PBBox.Core.Events.Unity
         {
             var ev = new FrameUpdateEvent(Time.deltaTime, Time.unscaledDeltaTime, Time.timeAsDouble, Time.unscaledTimeAsDouble);
             Clocks.UpdateClocks(in ev);
-            PBEvents.FrameUpdateSubject?.Publish(in ev);
+            Schedule.TickUpdate(in ev);
         }
 
         private void LateUpdate()
         {
-            PBEvents.FrameLateUpdateSubject?.Publish(new FrameUpdateEvent(Time.deltaTime, Time.unscaledDeltaTime, Time.timeAsDouble, Time.unscaledTimeAsDouble));
+            var ev = new FrameUpdateEvent(Time.deltaTime, Time.unscaledDeltaTime, Time.timeAsDouble, Time.unscaledTimeAsDouble);
+            Schedule.TickLateUpdate(in ev);
         }
 
         private void FixedUpdate()
         {
             var ev = new FrameUpdateEvent(Time.fixedDeltaTime, Time.fixedUnscaledDeltaTime, Time.fixedTimeAsDouble, Time.fixedUnscaledTimeAsDouble);
             Clocks.UpdateFixedClocks(in ev);
-            PBEvents.UnityFixedUpdateSubject?.Publish(in ev);
-        }
-
-        private void OnApplicationQuit()
-        {
-            PBEvents.ApplicationQuitSubject?.Publish();
+            Schedule.TickFixedUpdate(in ev);
         }
     }
 }

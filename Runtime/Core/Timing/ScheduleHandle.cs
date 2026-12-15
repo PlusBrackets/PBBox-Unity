@@ -3,9 +3,7 @@
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
-using System.Collections;
 using System.Runtime.CompilerServices;
-using System.Threading;
 using System.Threading.Tasks;
 
 namespace PBBox.Core.Timing
@@ -27,6 +25,9 @@ namespace PBBox.Core.Timing
 
         public ValueTask<bool> ValueTask
             => IsValid ? _item.GetSlimTaskHandle().ValueTask : throw new InvalidOperationException("Handle is not valid.");
+
+        public ValueTask ValueTaskNonGeneric
+            => IsValid ? _item.GetSlimTaskHandle().ValueTaskNonGeneric : throw new InvalidOperationException("Handle is not valid.");
 
         public SlimTaskHandle<bool> TaskHandle
             => IsValid ? _item.GetSlimTaskHandle() : throw new InvalidOperationException("Handle is not valid.");

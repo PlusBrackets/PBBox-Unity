@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using PBBox.Core.Events;
 using PBBox.Core.Singletons;
+using PBBox.Core.Timing;
 
 namespace PBBox.Core.AssetManagement
 {
@@ -21,7 +22,7 @@ namespace PBBox.Core.AssetManagement
             //ReleaseStrategy = AssetReleaseStrategy.DefaultAuto;
             SetUnloadStrategy(PBBoxSettings.AssetManagerDefaultUnloadStrategy);
             RegisterLoaderFactories();
-            _updateSubscription = PBEvents.OnFrameLateUpdate.Subscribe(OnUnloadUpdate, 100);
+            _updateSubscription = Schedule.OnLateUpdateInternal.Subscribe(OnUnloadUpdate, 100);
         }
 
         void ISingletonDestroyHandler.OnDestroyAsSingleton()

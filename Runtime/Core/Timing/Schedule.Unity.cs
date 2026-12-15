@@ -4,15 +4,12 @@
  --------------------------------------------------------*/
 #if UNITY_5_3_OR_NEWER
 
-#if UNITY_5_3_OR_NEWER
+using PBBox.Core.Events;
 using Unity.Scripting.LifecycleManagement;
-#endif
 
 namespace PBBox.Core.Timing
 {
-#if UNITY_5_3_OR_NEWER
     [AutoStaticsCleanup]
-#endif
     public static partial class Schedule
     {
         private static Scheduler _unityUnscaleTime = new Scheduler(Clocks.GameUnscaleTime);
@@ -23,15 +20,23 @@ namespace PBBox.Core.Timing
         public static Scheduler FixedTime => _unityFixedTime;
         public static Scheduler FixedUnscaleTime => _unityFixedUnscaleTime;
 
-        internal static void TickOtherStatics()
-        {
-            _unityUnscaleTime.Tick();
-        }
+        internal static EventSubject<FrameUpdateEvent> OnFixedUpdateInternal = new EventSubject<FrameUpdateEvent>();
 
-        internal static void TickFixedUpdateStatics()
+        /// <summary>
+        /// Unity的FixedUpdate事件
+        /// </summary>
+        public static IEventSubjectIn<FrameUpdateEvent> OnFrameFixedUpdate => OnFixedUpdateInternal;
+
+        internal static void TickFixedUpdate(in FrameUpdateEvent ev)
         {
             _unityFixedTime.Tick();
             _unityFixedUnscaleTime.Tick();
+            OnFixedUpdateInternal?.Publish(in ev);
+        }
+
+        static partial void TickOtherSchedule()
+        {
+            _unityUnscaleTime.Tick();
         }
     }
 }

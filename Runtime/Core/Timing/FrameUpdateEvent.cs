@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 
-namespace PBBox.Core.Events
+namespace PBBox.Core.Timing
 {
     /// <summary>
     /// 帧更新事件数据

@@ -21,7 +21,7 @@ namespace PBBox.Core.Timing
     #if UNITY_5_3_OR_NEWER
     [AutoStaticsCleanup]
     #endif
-    public sealed partial class SlimTaskCompletionSource<T> : IValueTaskSource<T>
+    public sealed partial class SlimTaskCompletionSource<T> : IValueTaskSource<T>, IValueTaskSource
     {
         private static SlimTaskCompletionSourcePool<T> s_SharedPool = new SlimTaskCompletionSourcePool<T>().SetAutoClearExpried(true);
         // 泛型 core 必须给一个类型参数；bool 是最轻量的占位
@@ -112,6 +112,17 @@ namespace PBBox.Core.Timing
                 return new ValueTask<T>(this, _core.Version);
             }
             return new ValueTask<T>(GetTask());
+        }
+        
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal ValueTask GetValueTaskNonGeneric()
+        {
+            if (_firstIssued)
+            {
+                _firstIssued = false;
+                return new ValueTask(this, _core.Version);
+            }
+            return new ValueTask(GetTask());
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -210,7 +221,29 @@ namespace PBBox.Core.Timing
                 callback?.Invoke(this);
                 if (_isAutoReturnPool)
                 {
-                   Return(this);
+                    Return(this);
+                }
+            }
+        }
+
+        void IValueTaskSource.GetResult(short token)
+        {
+            if (_core.GetStatus(token) == ValueTaskSourceStatus.Pending)
+            {
+                throw new InvalidOperationException("The task has not completed.");
+            }
+            try
+            {
+                _core.GetResult(token);
+            }
+            finally
+            {
+                var callback = _onResultComsumed;
+                _onResultComsumed = null;
+                callback?.Invoke(this);
+                if (_isAutoReturnPool)
+                {
+                    Return(this);
                 }
             }
         }
@@ -219,5 +252,6 @@ namespace PBBox.Core.Timing
 
         public void OnCompleted(Action<object> continuation, object state, short token, ValueTaskSourceOnCompletedFlags flags)
             => _core.OnCompleted(continuation, state, token, flags);
+
     }
 }

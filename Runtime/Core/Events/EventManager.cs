@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using PBBox.Core.Singletons;
+using PBBox.Core.Timing;
 
 namespace PBBox.Core.Events
 {
@@ -25,7 +26,7 @@ namespace PBBox.Core.Events
 
         void ISingletonCreateHandler.OnCreateAsSingleton()
         {
-            _updateFrameSubscription = PBEvents.OnFrameLateUpdate.Subscribe(Update, 100);
+            _updateFrameSubscription = Schedule.OnLateUpdateInternal.Subscribe(Update, 100);
         }
 
         void ISingletonDestroyHandler.OnDestroyAsSingleton()

@@ -4,6 +4,8 @@
  --------------------------------------------------------*/
 using System;
 using System.Threading;
+using PBBox.Core.Events;
+using UnityEngine;
 
 namespace PBBox.Core.Timing
 {
@@ -17,11 +19,23 @@ namespace PBBox.Core.Timing
         private static Scheduler _gameTime = new Scheduler(Clocks.GameTime);
         private static Lazy<Scheduler> _dateTime = new Lazy<Scheduler>(() => new Scheduler(Clocks.DateTimeCached));
 
+        internal static EventSubject<FrameUpdateEvent> OnFrameUpdateInternal = new EventSubject<FrameUpdateEvent>();
+        internal static EventSubject<FrameUpdateEvent> OnLateUpdateInternal = new EventSubject<FrameUpdateEvent>();
+
         public static Scheduler System => _system;
         public static Scheduler DateTime => _dateTime.Value;
         public static Scheduler GameTime => _gameTime;
+        /// <summary>
+        /// 帧更新事件
+        /// </summary>
+        public static IEventSubjectIn<FrameUpdateEvent> OnFrameUpdate => OnFrameUpdateInternal;
 
-        internal static void TickStatics()
+        /// <summary>
+        /// LateUpdate事件，在帧更新事件之后触发
+        /// </summary>
+        public static IEventSubjectIn<FrameUpdateEvent> OnLateUpdate => OnLateUpdateInternal;
+
+        internal static void TickUpdate(in FrameUpdateEvent ev)
         {
             _system.Tick();
             _gameTime.Tick();
@@ -29,7 +43,16 @@ namespace PBBox.Core.Timing
             {
                 _dateTime.Value.Tick();
             }
+            TickOtherSchedule();
+            OnFrameUpdateInternal?.Publish(in ev);
         }
+
+        internal static void TickLateUpdate(in FrameUpdateEvent ev)
+        {
+            OnLateUpdateInternal?.Publish(in ev);
+        }
+
+        static partial void TickOtherSchedule();
 
         public static Scheduler Get(Clocks.ClockType clockType)
         {
@@ -50,6 +73,23 @@ namespace PBBox.Core.Timing
                 Clocks.ClockType.Custom => _system,
                 _ => null,
             };
+        }
+
+        public static EventSubscription OnUpdate(ActionIn<FrameUpdateEvent> action, UpdateTiming timing = UpdateTiming.GameUpdate, int order = 0)
+        {
+            switch (timing)
+            {
+                case UpdateTiming.GameUpdate:
+                    return OnFrameUpdateInternal.Subscribe(action, order);
+                case UpdateTiming.LateUpdate:
+                    return OnLateUpdateInternal.Subscribe(action, order);
+                #if UNITY_5_3_OR_NEWER
+                case UpdateTiming.FixedUpdate:
+                    return OnFixedUpdateInternal.Subscribe(action, order);
+                #endif
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(timing), timing, null);
+            }
         }
 
         public static ScheduleHandle Delay(float delay, Clocks.ClockType clockType = Clocks.ClockType.Default)
