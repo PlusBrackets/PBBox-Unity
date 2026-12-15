@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace PBBox.Core.Timing.Unity
 {
-    [DisallowMultipleComponent, AddComponentMenu("")]
+    [DisallowMultipleComponent, AddComponentMenu(""), DefaultExecutionOrder(-1000)]
     internal class UnityUpdateHandler : MonoBehaviour
     {
         private static UnityUpdateHandler _instance;
@@ -30,24 +30,36 @@ namespace PBBox.Core.Timing.Unity
             _instance = null;
         }
 
+        private void Awake()
+        {
+            var ev = new FrameUpdateEvent(Time.deltaTime, Time.unscaledDeltaTime, Time.timeAsDouble, Time.unscaledTimeAsDouble);
+            var fixedEv = new FrameUpdateEvent(Time.fixedDeltaTime, Time.fixedUnscaledDeltaTime, Time.fixedTimeAsDouble, Time.fixedUnscaledTimeAsDouble);
+            Clocks.Initialize(in ev);
+            Schedule.Initialize(in ev);
+            Clocks.FixedUpdate(in fixedEv);
+            Schedule.InitializeUnity(in fixedEv);
+        }
+
         private void Update()
         {
             var ev = new FrameUpdateEvent(Time.deltaTime, Time.unscaledDeltaTime, Time.timeAsDouble, Time.unscaledTimeAsDouble);
-            Clocks.UpdateClocks(in ev);
-            Schedule.TickUpdate(in ev);
+            Clocks.Update(in ev);
+            Schedule.Update(in ev);
+            FrameUpdateEvents.Update(in ev);
         }
 
         private void LateUpdate()
         {
             var ev = new FrameUpdateEvent(Time.deltaTime, Time.unscaledDeltaTime, Time.timeAsDouble, Time.unscaledTimeAsDouble);
-            Schedule.TickLateUpdate(in ev);
+            FrameUpdateEvents.LateUpdate(in ev);
         }
 
         private void FixedUpdate()
         {
             var ev = new FrameUpdateEvent(Time.fixedDeltaTime, Time.fixedUnscaledDeltaTime, Time.fixedTimeAsDouble, Time.fixedUnscaledTimeAsDouble);
-            Clocks.UpdateFixedClocks(in ev);
-            Schedule.TickFixedUpdate(in ev);
+            Clocks.FixedUpdate(in ev);
+            Schedule.FixedUpdate(in ev);
+            FrameUpdateEvents.FixedUpdate(in ev);
         }
     }
 }

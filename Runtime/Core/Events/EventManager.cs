@@ -26,7 +26,7 @@ namespace PBBox.Core.Events
 
         void ISingletonCreateHandler.OnCreateAsSingleton()
         {
-            _updateFrameSubscription = Schedule.OnLateUpdateInternal.Subscribe(Update, 100);
+            _updateFrameSubscription = FrameUpdateEvents.OnLateUpdateInternal.Subscribe(Update, 100);
         }
 
         void ISingletonDestroyHandler.OnDestroyAsSingleton()

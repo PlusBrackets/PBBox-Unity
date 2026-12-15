@@ -42,7 +42,13 @@ namespace PBBox.Core.Timing
         /// </summary>
         public static IDeltaClock DateTimeCached => _dateTimeCached;
 
-        internal static void UpdateClocks(in FrameUpdateEvent ev)
+        internal static void Initialize(in FrameUpdateEvent ev)
+        {
+            Update(ev);
+            InitializeOtherClocks(ev);
+        }
+
+        internal static void Update(in FrameUpdateEvent ev)
         {
             _gameTime.Update(ev.TotalTime);
             _stopwatchCached.Update(Stopwatch.Now);
@@ -50,6 +56,7 @@ namespace PBBox.Core.Timing
             UpdateOtherClocks(ev);
         }
 
+        static partial void InitializeOtherClocks(in FrameUpdateEvent ev);
         static partial void UpdateOtherClocks(in FrameUpdateEvent ev);
 
         /// <summary>

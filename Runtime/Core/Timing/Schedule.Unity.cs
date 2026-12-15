@@ -20,18 +20,20 @@ namespace PBBox.Core.Timing
         public static Scheduler FixedTime => _unityFixedTime;
         public static Scheduler FixedUnscaleTime => _unityFixedUnscaleTime;
 
-        internal static EventSubject<FrameUpdateEvent> OnFixedUpdateInternal = new EventSubject<FrameUpdateEvent>();
 
-        /// <summary>
-        /// Unity的FixedUpdate事件
-        /// </summary>
-        public static IEventSubjectIn<FrameUpdateEvent> OnFrameFixedUpdate => OnFixedUpdateInternal;
+        internal static void InitializeUnity(in FrameUpdateEvent ev)
+        {
+            _unityFixedTime.Tick();
+            _unityFixedUnscaleTime.Tick();      
+#if UNITY_5_3_OR_NEWER
+            FrameUpdateEvents.OnFixedUpdateInternal.Subscribe(ActionQueue2.UpdateFixedQueues, 5);
+#endif
+        }
 
-        internal static void TickFixedUpdate(in FrameUpdateEvent ev)
+        internal static void FixedUpdate(in FrameUpdateEvent ev)
         {
             _unityFixedTime.Tick();
             _unityFixedUnscaleTime.Tick();
-            OnFixedUpdateInternal?.Publish(in ev);
         }
 
         static partial void TickOtherSchedule()

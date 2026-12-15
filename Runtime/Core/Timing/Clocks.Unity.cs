@@ -28,12 +28,17 @@ namespace PBBox.Core.Timing
         /// </summary>
         public static IDeltaClock FixedUnscaleTime => _unityFixedUnscaleTime;
         
+        static partial void InitializeOtherClocks(in FrameUpdateEvent ev)
+        {
+            UpdateOtherClocks(ev);
+        }
+
         static partial void UpdateOtherClocks(in FrameUpdateEvent ev)
         {
             _unityUnscaleTime.Update(ev.UnscaledTotalTime);
         }
         
-        internal static void UpdateFixedClocks(in FrameUpdateEvent ev)
+        internal static void FixedUpdate(in FrameUpdateEvent ev)
         {
             _unityFixedTime.Update(ev.TotalTime);
             _unityFixedUnscaleTime.Update(ev.UnscaledTotalTime);

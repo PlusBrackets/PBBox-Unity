@@ -19,23 +19,12 @@ namespace PBBox.Core.Timing
         private static Scheduler _gameTime = new Scheduler(Clocks.GameTime);
         private static Lazy<Scheduler> _dateTime = new Lazy<Scheduler>(() => new Scheduler(Clocks.DateTimeCached));
 
-        internal static EventSubject<FrameUpdateEvent> OnFrameUpdateInternal = new EventSubject<FrameUpdateEvent>();
-        internal static EventSubject<FrameUpdateEvent> OnLateUpdateInternal = new EventSubject<FrameUpdateEvent>();
 
         public static Scheduler System => _system;
         public static Scheduler DateTime => _dateTime.Value;
         public static Scheduler GameTime => _gameTime;
-        /// <summary>
-        /// 帧更新事件
-        /// </summary>
-        public static IEventSubjectIn<FrameUpdateEvent> OnFrameUpdate => OnFrameUpdateInternal;
 
-        /// <summary>
-        /// LateUpdate事件，在帧更新事件之后触发
-        /// </summary>
-        public static IEventSubjectIn<FrameUpdateEvent> OnLateUpdate => OnLateUpdateInternal;
-
-        internal static void TickUpdate(in FrameUpdateEvent ev)
+        internal static void Initialize(in FrameUpdateEvent ev)
         {
             _system.Tick();
             _gameTime.Tick();
@@ -44,12 +33,19 @@ namespace PBBox.Core.Timing
                 _dateTime.Value.Tick();
             }
             TickOtherSchedule();
-            OnFrameUpdateInternal?.Publish(in ev);
+            FrameUpdateEvents.OnUpdateInternal.Subscribe(ActionQueue2.UpdateQueues, 5);
+            FrameUpdateEvents.OnLateUpdateInternal.Subscribe(ActionQueue2.UdpateLateQueues, 5);
         }
 
-        internal static void TickLateUpdate(in FrameUpdateEvent ev)
+        internal static void Update(in FrameUpdateEvent ev)
         {
-            OnLateUpdateInternal?.Publish(in ev);
+            _system.Tick();
+            _gameTime.Tick();
+            if (_dateTime.IsValueCreated)
+            {
+                _dateTime.Value.Tick();
+            }
+            TickOtherSchedule();
         }
 
         static partial void TickOtherSchedule();
@@ -80,12 +76,12 @@ namespace PBBox.Core.Timing
             switch (timing)
             {
                 case UpdateTiming.GameUpdate:
-                    return OnFrameUpdateInternal.Subscribe(action, order);
+                    return FrameUpdateEvents.OnUpdateInternal.Subscribe(action, order);
                 case UpdateTiming.LateUpdate:
-                    return OnLateUpdateInternal.Subscribe(action, order);
+                    return FrameUpdateEvents.OnLateUpdateInternal.Subscribe(action, order);
                 #if UNITY_5_3_OR_NEWER
                 case UpdateTiming.FixedUpdate:
-                    return OnFixedUpdateInternal.Subscribe(action, order);
+                    return FrameUpdateEvents.OnFixedUpdateInternal.Subscribe(action, order);
                 #endif
                 default:
                     throw new ArgumentOutOfRangeException(nameof(timing), timing, null);

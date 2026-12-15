@@ -63,7 +63,7 @@ namespace PBBox.Core.Pooling
                 {
                     _lastAutoCleanupTime = 0;
                     _autoCleanupPoolIndex = 0;
-                    _updateSubscription = Schedule.OnLateUpdateInternal.Subscribe(Update, 100);
+                    _updateSubscription = FrameUpdateEvents.OnLateUpdateInternal.Subscribe(Update, 100);
                 }
                 return true;
             }

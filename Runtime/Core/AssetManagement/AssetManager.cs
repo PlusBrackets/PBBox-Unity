@@ -22,7 +22,7 @@ namespace PBBox.Core.AssetManagement
             //ReleaseStrategy = AssetReleaseStrategy.DefaultAuto;
             SetUnloadStrategy(PBBoxSettings.AssetManagerDefaultUnloadStrategy);
             RegisterLoaderFactories();
-            _updateSubscription = Schedule.OnLateUpdateInternal.Subscribe(OnUnloadUpdate, 100);
+            _updateSubscription = FrameUpdateEvents.OnLateUpdateInternal.Subscribe(OnUnloadUpdate, 100);
         }
 
         void ISingletonDestroyHandler.OnDestroyAsSingleton()
