@@ -174,10 +174,16 @@ namespace PBBox.Core.Timing
                 }
             }
             _tcs?.TrySetResult(success);
-            _onCompleted?.Invoke(this);
-            if (_isAutoReturnOnCompleted)
+            try
             {
-                ActionQueue.Return(this);
+                onCompleted?.Invoke(this);
+            }
+            finally
+            {
+                if (_isAutoReturnOnCompleted)
+                {
+                    ActionQueue.Return(this);
+                }
             }
         }
 
@@ -292,7 +298,7 @@ namespace PBBox.Core.Timing
                     actionsSinceLastTimeCheck = 0;
                 }
             }
-            if (_nextActionIndex >= _actions.Count && _mode != ExecuteMode.ManualStop)
+            if (_nextActionIndex >= _actions.Count && !_awaitingTask.HasValue && _mode != ExecuteMode.ManualStop)
             {
                 FinishExecution(true);
             }

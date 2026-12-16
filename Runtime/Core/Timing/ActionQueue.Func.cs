@@ -62,12 +62,12 @@ namespace PBBox.Core.Timing
 
         void IPoolReturnHandler.OnReturnToPool()
         {
+            _isAutoReturnOnCompleted = false;
             StopAndClear();
             _mode = ExecuteMode.Default;
             _frameCostBudget = 100f;
             _frameTimeMsBudget = float.PositiveInfinity;
             _frameTimeCheckPrecision = 5;
-            _isAutoReturnOnCompleted = false;
             _version++;
         }
 
