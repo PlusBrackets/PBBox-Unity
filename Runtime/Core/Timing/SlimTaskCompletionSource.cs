@@ -57,6 +57,15 @@ namespace PBBox.Core.Timing
             return sourceVersion != Version || _completed;
         }
 
+        /// <summary>
+        /// 判断任务是否已完成。
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool IsDone()
+        {
+            return _completed;
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static SlimTaskCompletionSource<T> Rent(bool autoReturn)
         {
@@ -76,7 +85,7 @@ namespace PBBox.Core.Timing
         /// <summary>
         /// 设置在结果被消费后的回调，触发一次或Reset后即清空。
         /// </summary>
-        public SlimTaskCompletionSource<T> OnResultConsumed(Action<SlimTaskCompletionSource<T>> callback)
+        public SlimTaskCompletionSource<T> SetOnResultConsumed(Action<SlimTaskCompletionSource<T>> callback)
         {
             _onResultComsumed = callback;
             return this;

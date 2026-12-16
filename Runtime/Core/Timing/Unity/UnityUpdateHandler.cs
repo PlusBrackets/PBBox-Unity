@@ -38,6 +38,7 @@ namespace PBBox.Core.Timing.Unity
             Schedule.Initialize(in ev);
             Clocks.FixedUpdate(in fixedEv);
             Schedule.InitializeUnity(in fixedEv);
+            ActionQueue.Initialize();
         }
 
         private void Update()

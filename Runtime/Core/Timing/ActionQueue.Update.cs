@@ -10,19 +10,19 @@ namespace PBBox.Core.Timing
 #if UNITY_5_3_OR_NEWER
     [AutoStaticsCleanup]
 #endif
-    public sealed partial class ActionQueue2
+    public sealed partial class ActionQueue
     {
         private readonly struct AQEntry
         {
             public readonly int Version;
-            public readonly ActionQueue2 Queue;
+            public readonly ActionQueue Queue;
 
             public bool IsValid()
             {
                 return Queue != null && Queue._updateVersion == Version;
             }
 
-            public AQEntry(ActionQueue2 queue)
+            public AQEntry(ActionQueue queue)
             {
                 Queue = queue;
                 Version = queue._updateVersion;
@@ -33,10 +33,22 @@ namespace PBBox.Core.Timing
         private static List<AQEntry> _lateUpdateEntries = new List<AQEntry>();
         #if UNITY_5_3_OR_NEWER
         private static List<AQEntry> _fixedUpdateEntries = new List<AQEntry>();
-        #endif
+#endif
 
         private int _updateVersion;
-        private bool _isRegisterToUpdate = false;
+        /// <summary>
+        /// 是否已注册到更新循环
+        /// </summary>
+        private bool _isRegisteredToUpdate = false;
+
+        internal static void Initialize()
+        {
+            FrameUpdateEvents.OnUpdateInternal.Subscribe(ActionQueue.UpdateQueues, 5);
+            FrameUpdateEvents.OnLateUpdateInternal.Subscribe(ActionQueue.UdpateLateQueues, 5); 
+#if UNITY_5_3_OR_NEWER
+            FrameUpdateEvents.OnFixedUpdateInternal.Subscribe(ActionQueue.UpdateFixedQueues, 5);
+#endif
+        }
 
         internal static void UpdateQueues(in FrameUpdateEvent ev)
         {
@@ -55,8 +67,13 @@ namespace PBBox.Core.Timing
         }
 #endif
 
-        private static void RegisterToUpdate(ActionQueue2 queue, UpdateTiming timing)
+        private static void RegisterToUpdate(ActionQueue queue, UpdateTiming timing)
         {
+            if(queue._isRegisteredToUpdate)
+            {
+                Log.Error("ActionQueue is already registered to update.", nameof(ActionQueue), Log.PBBoxLoggerName);
+                return;
+            }
             switch (timing)
             {
                 case UpdateTiming.GameUpdate:
@@ -71,15 +88,18 @@ namespace PBBox.Core.Timing
 #endif
                     break;
             }
-            queue._isRegisterToUpdate = true;
+            queue._isRegisteredToUpdate = true;
         }
 
-        private static void UnregisterFromUpdate(ActionQueue2 queue)
+        private static void UnregisterFromUpdate(ActionQueue queue)
         {
-            queue._isRegisterToUpdate = false;
-            unchecked
+            if (queue._isRegisteredToUpdate)
             {
-                queue._updateVersion++;
+                queue._isRegisteredToUpdate = false;
+                unchecked
+                {
+                    queue._updateVersion++;
+                }
             }
         }
 

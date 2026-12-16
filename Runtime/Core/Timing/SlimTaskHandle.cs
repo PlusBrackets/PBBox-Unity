@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 
 namespace PBBox.Core.Timing
 {
-    
     /// <summary>
     /// 提供可重入的ValueTask
     /// </summary>
@@ -52,6 +51,12 @@ namespace PBBox.Core.Timing
         public bool IsFirstIssued => IsValid() && _source.IsFirstIssued;
         public object Current => null;
 
+        public SlimTaskHandle(SlimTaskCompletionSource<T> source)
+        {
+            _source = source;
+            _version = source.Version;
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool IsValid()
         {
@@ -69,18 +74,9 @@ namespace PBBox.Core.Timing
 
         public bool MoveNext()
         {
-            return !_source.IsDone(_version);
+            return _source != null && !_source.IsDone(_version);
         }
 
-        public void Reset()
-        {
-            
-        }
-
-        public SlimTaskHandle(SlimTaskCompletionSource<T> source)
-        {
-            _source = source;
-            _version = source.Version;
-        }
+        void IEnumerator.Reset() { }
     }
 }

@@ -24,10 +24,7 @@ namespace PBBox.Core.Timing
         internal static void InitializeUnity(in FrameUpdateEvent ev)
         {
             _unityFixedTime.Tick();
-            _unityFixedUnscaleTime.Tick();      
-#if UNITY_5_3_OR_NEWER
-            FrameUpdateEvents.OnFixedUpdateInternal.Subscribe(ActionQueue2.UpdateFixedQueues, 5);
-#endif
+            _unityFixedUnscaleTime.Tick();     
         }
 
         internal static void FixedUpdate(in FrameUpdateEvent ev)

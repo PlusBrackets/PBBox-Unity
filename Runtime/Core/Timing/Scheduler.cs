@@ -80,7 +80,7 @@ namespace PBBox.Core.Timing
         private static LinkedPoolLite<NoCostTask> s_SharedNoCostTaskPool = CreatePool<NoCostTask>();
         private static LinkedPoolLite<CostTask> s_SharedCostTaskPool = CreatePool<CostTask>();
         private static LinkedPoolLite<EmptyTask> s_SharedEmptyTaskPool = CreatePool<EmptyTask>();
-        //? 先使用字典，若发现泛型类型转换的性能瓶颈，可考虑直接将静态共享池放入泛型TaskBase类型里
+        // 先使用字典，若发现泛型类型转换的性能瓶颈，再考虑直接将静态共享池放入泛型TaskBase类型里
         private static readonly Dictionary<Type, IObjectPool> s_SharedTaskPoolDict = new Dictionary<Type, IObjectPool>();
 
         private static LinkedPoolLite<T> CreatePool<T>() where T : ScheduleTaskBase, ILinkedPoolEntry<T>, new()

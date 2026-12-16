@@ -33,8 +33,6 @@ namespace PBBox.Core.Timing
                 _dateTime.Value.Tick();
             }
             TickOtherSchedule();
-            FrameUpdateEvents.OnUpdateInternal.Subscribe(ActionQueue2.UpdateQueues, 5);
-            FrameUpdateEvents.OnLateUpdateInternal.Subscribe(ActionQueue2.UdpateLateQueues, 5);
         }
 
         internal static void Update(in FrameUpdateEvent ev)
