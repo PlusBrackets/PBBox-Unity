@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using PBBox.Core.Pooling;
@@ -116,7 +117,7 @@ namespace PBBox.Core.Timing
         public ActionQueue Do(Action action, float cost = 0)
             => Do(action, out _, cost);
 
-        public ActionQueue Do(Func<ValueTask> actionAsync, out long id, float cost = 0)
+        public ActionQueue DoAsync(Func<ValueTask> actionAsync, out long id, float cost = 0)
         {
             var entry = CreateEntry(null, actionAsync, cost);
             id = entry.Id;
@@ -124,8 +125,8 @@ namespace PBBox.Core.Timing
             return this;
         }
 
-        public ActionQueue Do(Func<ValueTask> actionAsync, float cost = 0)
-            => Do(actionAsync, out _, cost);
+        public ActionQueue DoAsync(Func<ValueTask> actionAsync, float cost = 0)
+            => DoAsync(actionAsync, out _, cost);
 
         public ActionQueue Delay(float delay, out long id, Clocks.ClockType clockType = Clocks.ClockType.GameTime)
         {
@@ -148,6 +149,28 @@ namespace PBBox.Core.Timing
 
         public ActionQueue Until(Func<bool> condition, float cost = 0f)
             => Until(condition, out _, cost);
+
+        public List<long> GetPendingActionIds(List<long> validIds)
+        {
+            if (validIds == null)
+            {
+                validIds = new List<long>();
+            }
+            validIds.Clear();
+            for (int i = 0; i < _actions.Count; i++)
+            {
+                if (_actions[i].IsValid())
+                {
+                    validIds.Add(_actions[i].Id);
+                }
+            }
+            return validIds;
+        }
+
+        public int GetPendingActionCount()
+        {
+            return _actions.Count - _emptyActionCount;
+        }
 
         public bool Remove(long id)
         {

@@ -35,7 +35,11 @@ namespace PBBox.Core.Timing
             /// <summary>
             /// 保留已执行的事件，不会自动移除，执行完毕后自动停止
             /// </summary>
-            KeepAction
+            KeepAction,
+            /// <summary>
+            /// 循环模式，执行完成后重新从头开始执行事件队列，需要小心全action为非异步且cost为0时可能导致死循环
+            /// </summary>
+            Loop
         }
 
         private List<ActionEntry> _actions = new List<ActionEntry>();
@@ -49,6 +53,7 @@ namespace PBBox.Core.Timing
         private ValueTask? _awaitingTask;
         private float _awaitingTaskCost;
         private int _nextActionIndex;
+        private long? _currentActionId;
         // 已被设置为空的ActionEntry数，用于优化移除操作
         private int _emptyActionCount = 0;
         private float _frameCostBudget = 100f;
@@ -64,13 +69,12 @@ namespace PBBox.Core.Timing
 
         public ExecuteMode Mode => _mode;
         public bool IsRunning => _isRegisteredToUpdate;
+        public long? CurrentActionId => _currentActionId;
         public int Version => _version;
         public bool IsDisposed => _isDisposed;
-        public float FrameCost
-        {
-            get => _frameCostBudget;
-            set => _frameCostBudget = value;
-        }
+        public float FrameCost => _frameCostBudget;
+        public float FrameTimeMsBudget => _frameTimeMsBudget;
+        public int FrameTimeCheckPrecision => _frameTimeCheckPrecision;
 
         public ActionQueue SetMode(ExecuteMode mode)
         {
@@ -87,6 +91,7 @@ namespace PBBox.Core.Timing
         /// </summary>
         /// <param name="frameCost">默认初始值为100f</param>
         /// <param name="frameTimeMsBudget">毫秒预算，超过1000f不生效。若action本身的开销不大，设置该预算可能会导致性能下降(需要额外访问系统时间)</param>
+        /// <param name="frameTimeCheckPrecision">每隔多少个动作检查一次时间，默认值为5</param>
         /// <returns></returns>
         public ActionQueue SetFrameCostBudge(float frameCost, float frameTimeMsBudget = float.PositiveInfinity, int frameTimeCheckPrecision = 5)
         {
@@ -100,13 +105,13 @@ namespace PBBox.Core.Timing
             return this;
         }
 
-        public void Start(CancellationToken token, UpdateTiming timing = UpdateTiming.GameUpdate, Action<ActionQueue> onCompleted = null, Action<Exception> onActioneException = null)
+        public ActionQueue Start(CancellationToken token, UpdateTiming timing = UpdateTiming.GameUpdate, Action<ActionQueue> onCompleted = null, Action<Exception> onActioneException = null)
         {
             if (_isRegisteredToUpdate)
             {
                 //重入不影响
                 Log.Error("ActionQueue is already started.", nameof(ActionQueue), Log.PBBoxLoggerName);
-                return;
+                return this;
             }
             _nextActionIndex = 0;
             _cancellationToken = token;
@@ -114,9 +119,10 @@ namespace PBBox.Core.Timing
             _onCompleted = onCompleted;
             _onActionException = onActioneException;
             RegisterToUpdate(this, _timing);
+            return this;
         }
 
-        public void Start(UpdateTiming timing = UpdateTiming.GameUpdate, Action<ActionQueue> onCompleted = null, Action<Exception> onActioneException = null)
+        public ActionQueue Start(UpdateTiming timing = UpdateTiming.GameUpdate, Action<ActionQueue> onCompleted = null, Action<Exception> onActioneException = null)
             => Start(CancellationToken.None, timing, onCompleted, onActioneException);
 
         /// <summary>
@@ -159,6 +165,7 @@ namespace PBBox.Core.Timing
             var onCompleted = _onCompleted;
             _onCompleted = null;
             _onActionException = null;
+            _currentActionId = null;
             if (_awaitingTask.HasValue)
             {
                 var awaitingTask = _awaitingTask.Value;
@@ -248,17 +255,22 @@ namespace PBBox.Core.Timing
                     return;
                 }
                 var entry = _actions[_nextActionIndex];
-                if (_mode != ExecuteMode.KeepAction)
+                if (_mode != ExecuteMode.KeepAction && _mode != ExecuteMode.Loop)
                 {
                     _actions[_nextActionIndex] = ActionEntry.Empty;
                     _emptyActionCount++;
                 }
                 _nextActionIndex++;
+                if(_mode == ExecuteMode.Loop && _nextActionIndex >= _actions.Count)
+                {
+                    _nextActionIndex = 0;
+                }
                 if (!entry.IsValid())
                 {
                     continue;
                 }
                 cost += entry.Cost;
+                _currentActionId = entry.Id;
                 if (entry.Action != null)
                 {
                     try
