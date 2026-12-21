@@ -35,11 +35,11 @@ namespace PBBox.Core.Events
             _event -= handler;
         }
 
-        EventSubscription IEventSubject<T>.Subscribe(Action<T> handler, int order) => Subscribe(handler);
+        EventSubscription IEventSubject<T>.Subscribe(Action<T> handler, short order) => Subscribe(handler);
 
-        void IEventSubject<T>.Unsubscribe(Action<T> handler, int order) => Unsubscribe(handler);
+        void IEventSubject<T>.Unsubscribe(Action<T> handler, short order) => Unsubscribe(handler);
 
-        EventSubscription IEventSubject.Subscribe(Delegate handler, int order)
+        EventSubscription IEventSubject.Subscribe(Delegate handler, short order)
         {
             if (handler is Action<T> action)
             {
@@ -54,7 +54,7 @@ namespace PBBox.Core.Events
             }
         }
 
-        void IEventSubject.Unsubscribe(Delegate handler, int order)
+        void IEventSubject.Unsubscribe(Delegate handler, short order)
         {
             if (handler is Action<T> action)
             {
@@ -92,10 +92,10 @@ namespace PBBox.Core.Events
             _event -= handler;
         }
 
-        EventSubscription IEventSubjectIn<T>.Subscribe(ActionIn<T> handler, int order) => Subscribe(handler);
-        void IEventSubjectIn<T>.Unsubscribe(ActionIn<T> handler, int order) => Unsubscribe(handler);
+        EventSubscription IEventSubjectIn<T>.Subscribe(ActionIn<T> handler, short order) => Subscribe(handler);
+        void IEventSubjectIn<T>.Unsubscribe(ActionIn<T> handler, short order) => Unsubscribe(handler);
 
-        EventSubscription IEventSubject.Subscribe(Delegate handler, int order)
+        EventSubscription IEventSubject.Subscribe(Delegate handler, short order)
         {
             if (handler is ActionIn<T> action)
             {
@@ -110,7 +110,7 @@ namespace PBBox.Core.Events
             }
         }
 
-        void IEventSubject.Unsubscribe(Delegate handler, int order)
+        void IEventSubject.Unsubscribe(Delegate handler, short order)
         {
             if (handler is ActionIn<T> action)
             {

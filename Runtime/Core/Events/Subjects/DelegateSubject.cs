@@ -34,7 +34,7 @@ namespace PBBox.Core.Events
             Event = Delegate.Remove(Event, handler) as T;
         }
 
-        EventSubscription IEventSubject.Subscribe(Delegate handler, int order)
+        EventSubscription IEventSubject.Subscribe(Delegate handler, short order)
         {
             if (handler is T typedHandler)
             {
@@ -43,7 +43,7 @@ namespace PBBox.Core.Events
             return EventSubscription.Empty;
         }
 
-        void IEventSubject.Unsubscribe(Delegate handler, int order)
+        void IEventSubject.Unsubscribe(Delegate handler, short order)
         {
             if (handler is T typedHandler)
             {

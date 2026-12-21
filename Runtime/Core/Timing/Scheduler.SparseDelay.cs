@@ -80,7 +80,7 @@ namespace PBBox.Core.Timing
         /// </summary>
         public ScheduleHandle SparseDelay(double delay)
         {
-            var task = RentEmptyTask();
+            var task = EmptyTask.SharedPool.Rent();
             CreateAndStoreSparseHandle(task, _clock.Now + delay);
             return new ScheduleHandle(task);
         }
@@ -95,7 +95,7 @@ namespace PBBox.Core.Timing
                 Log.Warning("Cancellation requested before sparse delay started.", "Scheduler", Log.PBBoxLoggerName);
                 return default;
             }
-            var task = RentEmptyTask();
+            var task = EmptyTask.SharedPool.Rent();
             var handle = new ScheduleHandle(task);
             CreateAndStoreSparseHandle(task, _clock.Now + delay, token);
             return handle;
@@ -106,7 +106,7 @@ namespace PBBox.Core.Timing
         /// </summary>
         public ScheduleHandle SparseDelay(Action callback, double delay)
         {
-            var task = RentNoCostTask();
+            var task = NoCostTask.SharedPool.Rent();
             task.Action = callback;
             CreateAndStoreSparseHandle(task, _clock.Now + delay);
             return new ScheduleHandle(task);
@@ -122,7 +122,7 @@ namespace PBBox.Core.Timing
                 Log.Warning("Cancellation requested before sparse delay started.", "Scheduler", Log.PBBoxLoggerName);
                 return default;
             }
-            var task = RentNoCostTask();
+            var task = NoCostTask.SharedPool.Rent();
             task.Action = callback;
             var handle = new ScheduleHandle(task);
             CreateAndStoreSparseHandle(task, _clock.Now + delay, token);
@@ -134,7 +134,7 @@ namespace PBBox.Core.Timing
         /// </summary>
         public ScheduleHandle SparseDelay<T>(Action<T> callback, T context, double delay)
         {
-            var task = RentNoCostTask<T>();
+            var task = NoCostTask<T>.SharedPool.Rent();
             task.Action = callback;
             task.Context = context;
             CreateAndStoreSparseHandle(task, _clock.Now + delay);
@@ -151,7 +151,7 @@ namespace PBBox.Core.Timing
                 Log.Warning("Cancellation requested before sparse delay started.", "Scheduler", Log.PBBoxLoggerName);
                 return default;
             }
-            var task = RentNoCostTask<T>();
+            var task = NoCostTask<T>.SharedPool.Rent();
             task.Action = callback;
             task.Context = context;
             var handle = new ScheduleHandle(task);
@@ -164,7 +164,7 @@ namespace PBBox.Core.Timing
         /// </summary>
         public ScheduleHandle SparseDelay(Func<float> callbackWithCost, double delay)
         {
-            var task = RentCostTask();
+            var task = CostTask.SharedPool.Rent();
             task.Action = callbackWithCost;
             CreateAndStoreSparseHandle(task, _clock.Now + delay);
             return new ScheduleHandle(task);
@@ -181,7 +181,7 @@ namespace PBBox.Core.Timing
                 Log.Warning("Cancellation requested before sparse delay started.", "Scheduler", Log.PBBoxLoggerName);
                 return default;
             }
-            var task = RentCostTask();
+            var task = CostTask.SharedPool.Rent();
             task.Action = callbackWithCost;
             var handle = new ScheduleHandle(task);
             CreateAndStoreSparseHandle(task, _clock.Now + delay, token);
@@ -193,7 +193,7 @@ namespace PBBox.Core.Timing
         /// </summary>
         public ScheduleHandle SparseDelay<T>(Func<T, float> callbackWithCost, T context, double delay)
         {
-            var task = RentCostTask<T>();
+            var task = CostTask<T>.SharedPool.Rent();
             task.Action = callbackWithCost;
             task.Context = context;
             CreateAndStoreSparseHandle(task, _clock.Now + delay);
@@ -210,7 +210,7 @@ namespace PBBox.Core.Timing
                 Log.Warning("Cancellation requested before sparse delay started.", "Scheduler", Log.PBBoxLoggerName);
                 return default;
             }
-            var task = RentCostTask<T>();
+            var task = CostTask<T>.SharedPool.Rent();
             task.Action = callbackWithCost;
             task.Context = context;
             var handle = new ScheduleHandle(task);

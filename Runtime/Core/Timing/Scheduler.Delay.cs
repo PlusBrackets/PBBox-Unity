@@ -131,7 +131,7 @@ namespace PBBox.Core.Timing
 
         public ScheduleHandle Delay(float delay)
         {
-            var task = RentEmptyTask();
+            var task = EmptyTask.SharedPool.Rent();
             CreateAndStoreDelayHandle(task, delay);
             return new ScheduleHandle(task);
         }
@@ -143,14 +143,14 @@ namespace PBBox.Core.Timing
                 Log.Warning("Cancellation requested before delay started.", "Scheduler", Log.PBBoxLoggerName);
                 return default;
             }
-            var task = RentEmptyTask();
+            var task = EmptyTask.SharedPool.Rent();
             CreateAndStoreDelayHandle(task, delay, token);
             return new ScheduleHandle(task);
         }
 
         public ScheduleHandle Delay(float delay, Action callback)
         {
-            var task = RentNoCostTask();
+            var task = NoCostTask.SharedPool.Rent();
             task.Action = callback;
             CreateAndStoreDelayHandle(task, delay);
             return new ScheduleHandle(task);
@@ -163,7 +163,7 @@ namespace PBBox.Core.Timing
                 Log.Warning("Cancellation requested before delay started.", "Scheduler", Log.PBBoxLoggerName);
                 return default;
             }
-            var task = RentNoCostTask();
+            var task = NoCostTask.SharedPool.Rent();
             task.Action = callback;
             CreateAndStoreDelayHandle(task, delay, token);
             return new ScheduleHandle(task);
@@ -171,7 +171,7 @@ namespace PBBox.Core.Timing
 
         public ScheduleHandle Delay<T>(float delay, Action<T> callback, T context)
         {
-            var task = RentNoCostTask<T>();
+            var task = NoCostTask<T>.SharedPool.Rent();
             task.Action = callback;
             task.Context = context;
             CreateAndStoreDelayHandle(task, delay);
@@ -185,7 +185,7 @@ namespace PBBox.Core.Timing
                 Log.Warning("Cancellation requested before delay started.", "Scheduler", Log.PBBoxLoggerName);
                 return default;
             }
-            var task = RentNoCostTask<T>();
+            var task = NoCostTask<T>.SharedPool.Rent();
             task.Action = callback;
             task.Context = context;
             CreateAndStoreDelayHandle(task, delay, token);
@@ -194,7 +194,7 @@ namespace PBBox.Core.Timing
 
         public ScheduleHandle Delay(float delay, Func<float> callbackWithCost)
         {
-            var task = RentCostTask();
+            var task = CostTask.SharedPool.Rent();
             task.Action = callbackWithCost;
             CreateAndStoreDelayHandle(task, delay);
             return new ScheduleHandle(task);
@@ -207,7 +207,7 @@ namespace PBBox.Core.Timing
                 Log.Warning("Cancellation requested before delay started.", "Scheduler", Log.PBBoxLoggerName);
                 return default;
             }
-            var task = RentCostTask();
+            var task = CostTask.SharedPool.Rent();
             task.Action = callbackWithCost;
             CreateAndStoreDelayHandle(task, delay, token);
             return new ScheduleHandle(task);
@@ -215,7 +215,7 @@ namespace PBBox.Core.Timing
 
         public ScheduleHandle Delay<T>(float delay, Func<T, float> callbackWithCost, T context)
         {
-            var task = RentCostTask<T>();
+            var task = CostTask<T>.SharedPool.Rent();
             task.Action = callbackWithCost;
             task.Context = context;
             CreateAndStoreDelayHandle(task, delay);
@@ -229,7 +229,7 @@ namespace PBBox.Core.Timing
                 Log.Warning("Cancellation requested before delay started.", "Scheduler", Log.PBBoxLoggerName);
                 return default;
             }
-            var task = RentCostTask<T>();
+            var task = CostTask<T>.SharedPool.Rent();
             task.Action = callbackWithCost;
             task.Context = context;
             CreateAndStoreDelayHandle(task, delay, token);

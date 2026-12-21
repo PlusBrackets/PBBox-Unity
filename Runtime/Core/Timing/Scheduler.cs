@@ -23,7 +23,7 @@ namespace PBBox.Core.Timing
     {
         private readonly IClock _clock;
         private double _lastTickTime = float.PositiveInfinity;
-       
+
         public IClock Clock => _clock;
         public bool IsDisposed { get; private set; } = false;
 
@@ -68,25 +68,14 @@ namespace PBBox.Core.Timing
                 handle.Dispose();
             }
             _pendingDelayTasks = null;
-            foreach(var handle in _pendingUntilTasks)
+            foreach (var handle in _pendingUntilTasks)
             {
                 handle.Dispose();
             }
             _pendingUntilTasks = null;
         }
 
-
-        #region Static Pool
-        private static LinkedPoolLite<NoCostTask> s_SharedNoCostTaskPool = CreatePool<NoCostTask>();
-        private static LinkedPoolLite<CostTask> s_SharedCostTaskPool = CreatePool<CostTask>();
-        private static LinkedPoolLite<EmptyTask> s_SharedEmptyTaskPool = CreatePool<EmptyTask>();
-        // 先使用字典，若发现泛型类型转换的性能瓶颈，再考虑直接将静态共享池放入泛型TaskBase类型里
-        private static readonly Dictionary<Type, IObjectPool> s_SharedTaskPoolDict = new Dictionary<Type, IObjectPool>();
-
-        private static LinkedPoolLite<T> CreatePool<T>() where T : ScheduleTaskBase, ILinkedPoolEntry<T>, new()
-        {
-            return new LinkedPoolLite<T>(CreateTask<T>).SetAutoClearExpried(true);
-        }
+        #region Task Class
 
         private static T CreateTask<T>(IObjectPool pool) where T : ScheduleTaskBase, new()
         {
@@ -95,44 +84,10 @@ namespace PBBox.Core.Timing
             return instance;
         }
 
-        private static NoCostTask RentNoCostTask()
-            => s_SharedNoCostTaskPool.Rent();
-
-        private static CostTask RentCostTask()
-            => s_SharedCostTaskPool.Rent();
-            
-        private static EmptyTask RentEmptyTask()
-            => s_SharedEmptyTaskPool.Rent();
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static NoCostTask<T> RentNoCostTask<T>()
+        private sealed partial class NoCostTask<T> : ScheduleTaskBase, ILinkedPoolEntry<NoCostTask<T>>
         {
-            var type = typeof(NoCostTask<T>);
-            if (!s_SharedTaskPoolDict.TryGetValue(type, out var pool))
-            {
-                pool = new LinkedPoolLite<NoCostTask<T>>(CreateTask<NoCostTask<T>>);
-                s_SharedTaskPoolDict[type] = pool;
-            }
-            return ((LinkedPoolLite<NoCostTask<T>>)pool).Rent();
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static CostTask<T> RentCostTask<T>()
-        {
-            var type = typeof(CostTask<T>);
-            if (!s_SharedTaskPoolDict.TryGetValue(type, out var pool))
-            {
-                pool = new LinkedPoolLite<CostTask<T>>(CreateTask<CostTask<T>>);
-                s_SharedTaskPoolDict[type] = pool;
-            }
-            return ((LinkedPoolLite<CostTask<T>>)pool).Rent();
-        }
-        #endregion
-
-        #region Task Class
-
-        private sealed class NoCostTask<T> : ScheduleTaskBase, ILinkedPoolEntry<NoCostTask<T>>
-        {
+            public static LinkedPoolLite<NoCostTask<T>> SharedPool { get; private set; }
+                = new LinkedPoolLite<NoCostTask<T>>(CreateTask<NoCostTask<T>>).SetAutoClearExpried(true);
             public NoCostTask<T> Next { get; set; }
             public Func<T, bool> Condition;
             public Action<T> Action;
@@ -154,8 +109,11 @@ namespace PBBox.Core.Timing
             }
         }
 
-        private sealed class NoCostTask : ScheduleTaskBase, ILinkedPoolEntry<NoCostTask>
+        private sealed partial class NoCostTask : ScheduleTaskBase, ILinkedPoolEntry<NoCostTask>
         {
+            public static LinkedPoolLite<NoCostTask> SharedPool { get; private set; }
+                = new LinkedPoolLite<NoCostTask>(CreateTask<NoCostTask>).SetAutoClearExpried(true);
+
             public NoCostTask Next { get; set; }
             public Func<bool> Condition;
             public Action Action;
@@ -175,8 +133,11 @@ namespace PBBox.Core.Timing
             }
         }
 
-        private sealed class CostTask<T> : ScheduleTaskBase, ILinkedPoolEntry<CostTask<T>>
+        private sealed partial class CostTask<T> : ScheduleTaskBase, ILinkedPoolEntry<CostTask<T>>
         {
+            public static LinkedPoolLite<CostTask<T>> SharedPool { get; private set; }
+                = new LinkedPoolLite<CostTask<T>>(CreateTask<CostTask<T>>).SetAutoClearExpried(true);
+
             public CostTask<T> Next { get; set; }
             public T Context;
             public Func<T, bool> Condition;
@@ -197,8 +158,11 @@ namespace PBBox.Core.Timing
             }
         }
 
-        private sealed class CostTask : ScheduleTaskBase, ILinkedPoolEntry<CostTask>
+        private sealed partial class CostTask : ScheduleTaskBase, ILinkedPoolEntry<CostTask>
         {
+            public static LinkedPoolLite<CostTask> SharedPool { get; private set; }
+                = new LinkedPoolLite<CostTask>(CreateTask<CostTask>).SetAutoClearExpried(true);
+
             public CostTask Next { get; set; }
             public Func<bool> Condition;
             public Func<float> Action;
@@ -218,8 +182,10 @@ namespace PBBox.Core.Timing
 
         }
 
-        private sealed class EmptyTask : ScheduleTaskBase, ILinkedPoolEntry<EmptyTask>
+        private sealed partial class EmptyTask : ScheduleTaskBase, ILinkedPoolEntry<EmptyTask>
         {
+            public static LinkedPoolLite<EmptyTask> SharedPool { get; private set; }
+                = new LinkedPoolLite<EmptyTask>(CreateTask<EmptyTask>).SetAutoClearExpried(true);
             public EmptyTask Next { get; set; }
 
             public override bool IsConditionMet() => true;

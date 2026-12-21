@@ -4,6 +4,7 @@
  --------------------------------------------------------*/
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using PBBox.Core.Singletons;
 using PBBox.Core.Timing;
 
@@ -15,14 +16,15 @@ namespace PBBox.Core.Events
     /// <para>有较好且稳定的订阅和取消订阅性能，发布遍历性能比多播委托稍慢(10000+事件时为多播委托的2倍左右)</para>
     /// </summary>
     [SingletonPriority(-1)]
-    public sealed partial class PbEventManager : IEventManager, IEventSubjectManager, ISingletonCreateHandler, ISingletonDestroyHandler
+    public sealed partial class EventManager : IEventManager, ISingletonCreateHandler, ISingletonDestroyHandler, IDisposable
     {
-        private Dictionary<Type, TypedSubjectContainer> _typedSubjects = new Dictionary<Type, TypedSubjectContainer>();
-        private Dictionary<int, IdSubjectContainer> _idSubjects = new Dictionary<int, IdSubjectContainer>();
+        private Dictionary<Type, SubjectContainer> _typedSubjects = new Dictionary<Type, SubjectContainer>();
+        private Dictionary<int, GenericSubjectContainer> _idSubjects = new Dictionary<int, GenericSubjectContainer>();
 
         private EventSubscription _updateFrameSubscription;
         private List<PendingEventBase> _pendingEvents;
         private List<PendingEventBase> _pendingEventsTemp;
+        private bool _isDisposed = false;
 
         void ISingletonCreateHandler.OnCreateAsSingleton()
         {
@@ -31,6 +33,16 @@ namespace PBBox.Core.Events
 
         void ISingletonDestroyHandler.OnDestroyAsSingleton()
         {
+            Dispose();
+        }
+
+        public void Dispose()
+        {
+            if (_isDisposed)
+            {
+                return;
+            }
+            _isDisposed = true;
             _updateFrameSubscription.Dispose();
             _pendingEvents?.Clear();
             _pendingEventsTemp?.Clear();
@@ -38,11 +50,20 @@ namespace PBBox.Core.Events
             _pendingEventsTemp = null;
             _typedSubjects = null;
             _idSubjects = null;
+            if(IEventManager.InstanceRaw == this)
+            {
+                IEventManager.Destroy();
+            }
         }
 
         private void Update(in FrameUpdateEvent ev)
         {
-            // publish later events;
+            PublishLaterEvents();
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void PublishLaterEvents()
+        {
             if (_pendingEvents != null && _pendingEvents.Count > 0)
             {
                 var temp = _pendingEvents;
@@ -56,7 +77,7 @@ namespace PBBox.Core.Events
             }
         }
 
-        private void QueueLaterEvent(PendingEventBase pendingEvent)
+        private void EnqueueLaterEvent(PendingEventBase pendingEvent)
         {
             if (_pendingEvents == null)
             {
@@ -64,77 +85,45 @@ namespace PBBox.Core.Events
             }
             _pendingEvents.Add(pendingEvent);
         }
-
-        public IEventSubject GetOrCreateSubject<TEvent>(bool isLater = false) where TEvent : IEvent
-        {
-            var type = typeof(TEvent);
-            if (!_typedSubjects.TryGetValue(type, out var container))
-            {
-                container = new TypedSubjectContainer();
-                _typedSubjects[type] = container;
-            }
-            return container.GetOrCreateSubject<TEvent>(isLater);
-        }
-
-        public IEventSubject GetOrCreateSubject(int eventId, bool isLater = false)
-        {
-            if (!_idSubjects.TryGetValue(eventId, out var container))
-            {
-                container = new IdSubjectContainer();
-                _idSubjects[eventId] = container;
-            }
-            return container.GetOrCreateSubject(isLater);
-        }
-
-        public IEventSubject GetSubject<TEvent>(bool isLater = false) where TEvent : IEvent
-        {
-            var type = typeof(TEvent);
-            if (_typedSubjects.TryGetValue(type, out var container))
-            {
-                return isLater ? container.DefaultSubjectLater : container.DefaultSubject;
-            }
-            return null;
-        }
-
-        public IEventSubject GetSubject(int eventId, bool isLater = false)
-        {
-            if (_idSubjects.TryGetValue(eventId, out var container))
-            {
-                return isLater ? container.SubjectLater : container.Subject;
-            }
-            return null;
-        }
-
+       
+        
         #region Typed Event Methods
-
-        public EventSubscription Subscribe<TEvent>(Action<TEvent> handler, int order = 0, bool isLater = false) where TEvent : IEvent
+        public EventSubscription Subscribe<T>(Action<T> handler, short order = 0, bool isLater = false) where T : IEvent
         {
-            var subject = GetOrCreateSubject<TEvent>(isLater) as EventSubject<TEvent>;
+            var subject = GetOrCreateSubject<T>(isLater) as Subject<T>;
+            if (subject == null)
+            {
+                throw new InvalidOperationException($"Subject for type {typeof(T)} not found.");
+            }
             return subject.Subscribe(handler, order);
-
         }
 
-        public void Unsubscribe<TEvent>(Action<TEvent> handler, int order = 0, bool isLater = false) where TEvent : IEvent
+        public void Unsubscribe<T>(Action<T> handler, short order = 0, bool isLater = false) where T : IEvent
         {
-            var subject = GetSubject<TEvent>(isLater) as EventSubject<TEvent>;
+            var subject = GetSubject<T>(isLater) as Subject<T>;
             subject?.Unsubscribe(handler, order);
         }
 
-        public void Publish<TEvent>(TEvent eventData, Action<TEvent> afterPublish = null) where TEvent : IEvent
+        public void Publish<T>(T eventData, Action<T> afterPublish = null) where T : IEvent
         {
-            var type = typeof(TEvent);
+            var type = typeof(T);
             if (!_typedSubjects.TryGetValue(type, out var container))
             {
                 return;
             }
-            if (container.DefaultSubjectLater != null && container.DefaultSubjectLater is EventSubject<TEvent> laterSubject)
+            var subject = container.Subject as Subject<T>;
+            if(subject == null)
             {
-                QueueLaterEvent(new PendingTypedEvent<TEvent>(laterSubject, eventData, false, afterPublish));
-                (container.DefaultSubject as EventSubject<TEvent>)?.Publish(eventData);
+                throw new InvalidOperationException($"Subject for type {typeof(T)} not found.");
+            }
+            if (container.SubjectLater != null && container.SubjectLater is Subject<T> laterSubject)
+            {
+                EnqueueLaterEvent(PendingEvent<T>.Rent(laterSubject, eventData, afterPublish));
+                subject.Publish(eventData);
             }
             else
             {
-                (container.DefaultSubject as EventSubject<TEvent>)?.Publish(eventData);
+                subject.Publish(eventData);
                 afterPublish?.Invoke(eventData);
             }
         }
@@ -143,33 +132,42 @@ namespace PBBox.Core.Events
 
         #region Typed Event Methods with In-Parameter
 
-        public EventSubscription Subscribe<TEvent>(ActionIn<TEvent> handler, int order = 0, bool isLater = false) where TEvent : struct, IEvent
+        public EventSubscription Subscribe<T>(ActionIn<T> handler, short order = 0, bool isLater = false) where T : struct, IEvent
         {
-            var subject = GetOrCreateSubject<TEvent>(isLater) as EventSubject<TEvent>;
+            var subject = GetOrCreateSubject<T>(isLater) as SubjectIn<T>;
+            if(subject == null)
+            {
+                throw new InvalidOperationException($"SubjectIn for type {typeof(T)} not found.");
+            }
             return subject.Subscribe(handler, order);
         }
 
-        public void Unsubscribe<TEvent>(ActionIn<TEvent> handler, int order = 0, bool isLater = false) where TEvent : struct, IEvent
+        public void Unsubscribe<T>(ActionIn<T> handler, short order = 0, bool isLater = false) where T : struct, IEvent
         {
-            var subject = GetSubject<TEvent>(isLater) as EventSubject<TEvent>;
+            var subject = GetSubject<T>(isLater) as SubjectIn<T>;
             subject?.Unsubscribe(handler, order);
         }
 
-        public void Publish<TEvent>(in TEvent eventData, Action<TEvent> afterPublish = null) where TEvent : struct, IEvent
+        public void Publish<T>(in T eventData, Action<T> afterPublish = null) where T : struct, IEvent
         {
-            var type = typeof(TEvent);
+            var type = typeof(T);
             if (!_typedSubjects.TryGetValue(type, out var container))
             {
                 return;
             }
-            if (container.DefaultSubjectLater != null && container.DefaultSubjectLater is EventSubject<TEvent> laterSubject)
+            var subject = container.Subject as SubjectIn<T>;
+            if(subject == null)
             {
-                QueueLaterEvent(new PendingTypedEvent<TEvent>(laterSubject, eventData, true, afterPublish));
-                (container.DefaultSubject as EventSubject<TEvent>)?.Publish(in eventData);
+                throw new InvalidOperationException($"SubjectIn for type {typeof(T)} not found.");
+            }
+            if (container.SubjectLater != null && container.SubjectLater is SubjectIn<T> laterSubject)
+            {
+                EnqueueLaterEvent(PendingEventIn<T>.Rent(laterSubject, eventData, afterPublish));
+                subject.Publish(in eventData);
             }
             else
             {
-                (container.DefaultSubject as EventSubject<TEvent>)?.Publish(in eventData);
+                subject.Publish(in eventData);
                 afterPublish?.Invoke(eventData);
             }
         }
@@ -177,15 +175,15 @@ namespace PBBox.Core.Events
 
         #region Generic Event Methods
 
-        public EventSubscription SubscribeGeneric(int eventId, Delegate handler, int order = 0, bool isLater = false)
+        public EventSubscription SubscribeGeneric(int eventId, Delegate handler, short order = 0, bool isLater = false)
         {
-            var subject = GetOrCreateSubject(eventId, isLater);
+            var subject = GetOrCreateSubjectInternal(eventId, isLater);
             return subject.Subscribe(handler, order);
         }
 
-        public void UnsubscribeGeneric(int eventId, Delegate handler, int order = 0, bool isLater = false)
+        public void UnsubscribeGeneric(int eventId, Delegate handler, short order = 0, bool isLater = false)
         {
-            var subject = GetSubject(eventId, isLater);
+            var subject = GetSubjectInternal(eventId, isLater);
             subject?.Unsubscribe(handler, order);
         }
 
@@ -197,12 +195,12 @@ namespace PBBox.Core.Events
             }
             if (container.SubjectLater != null)
             {
-                QueueLaterEvent(new PendingIdEvent<TData>(container.SubjectLater, eventId, eventData, false, afterPublish));
-                container.Subject?.Publish(eventData);
+                EnqueueLaterEvent(PendingEvent<TData>.Rent(container.SubjectLater, eventData, afterPublish));
+                container.Subject.Publish(eventData);
             }
             else
             {
-                container.Subject?.Publish(eventData);
+                container.Subject.Publish(eventData);
                 afterPublish?.Invoke(eventData);
             }
         }
@@ -215,12 +213,12 @@ namespace PBBox.Core.Events
             }
             if (container.SubjectLater != null)
             {
-                QueueLaterEvent(new PendingIdEvent<TData>(container.SubjectLater, eventId, eventData, true, afterPublish));
-                container.Subject?.Publish(in eventData);
+                EnqueueLaterEvent(PendingEventIn<TData>.Rent(container.SubjectLater, eventData, afterPublish));
+                container.Subject.Publish(in eventData);
             }
             else
             {
-                container.Subject?.Publish(in eventData);
+                container.Subject.Publish(in eventData);
                 afterPublish?.Invoke(eventData);
             }
         }
@@ -233,14 +231,50 @@ namespace PBBox.Core.Events
             }
             if (container.SubjectLater != null)
             {
-                QueueLaterEvent(new PendingIdEvent(container.SubjectLater, eventId, afterPublish));
-                container.Subject?.Publish();
+                EnqueueLaterEvent(PendingEvent.Rent(container.SubjectLater, afterPublish));
+                container.Subject.Publish();
             }
             else
             {
-                container.Subject?.Publish();
+                container.Subject.Publish();
                 afterPublish?.Invoke();
             }
+        }
+
+        public EventSubscription Subscribe<TData>(int eventId, Action<TData> handler, short order = 0, bool isLater = false)
+        {
+            var subject = GetOrCreateSubjectInternal(eventId, isLater);
+            return subject.Subscribe(handler, order);
+        }
+
+        public EventSubscription Subscribe<TData>(int eventId, ActionIn<TData> handler, short order = 0, bool isLater = false)
+        {
+            var subject = GetOrCreateSubjectInternal(eventId, isLater);
+            return subject.Subscribe(handler, order);
+        }
+
+        public EventSubscription Subscribe(int eventId, Action handler, short order = 0, bool isLater = false)
+        {
+            var subject = GetOrCreateSubjectInternal(eventId, isLater);
+            return subject.Subscribe(handler, order);
+        }
+
+        public void Unsubscribe<TData>(int eventId, Action<TData> handler, short order = 0, bool isLater = false)
+        {
+            var subject = GetSubjectInternal(eventId, isLater);
+            subject?.Unsubscribe(handler, order);
+        }
+
+        public void Unsubscribe<TData>(int eventId, ActionIn<TData> handler, short order = 0, bool isLater = false)
+        {
+            var subject = GetSubjectInternal(eventId, isLater);
+            subject?.Unsubscribe(handler, order);
+        }
+
+        public void Unsubscribe(int eventId, Action handler, short order = 0, bool isLater = false)
+        {
+            var subject = GetSubjectInternal(eventId, isLater);
+            subject?.Unsubscribe(handler, order);
         }
 
         #endregion

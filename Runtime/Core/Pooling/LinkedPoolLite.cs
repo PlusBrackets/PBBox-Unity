@@ -9,6 +9,9 @@ namespace PBBox.Core.Pooling
 {
     public interface ILinkedPoolEntry<T> where T : class, ILinkedPoolEntry<T>
     {
+        /// <summary>
+        /// 在LinkedPool中用于管理链表结构，外部不用处理
+        /// </summary>
         T Next { get; set; }
     }
 

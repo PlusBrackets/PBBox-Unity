@@ -52,18 +52,18 @@ namespace PBBox.Core.Timing
 
         internal static void UpdateQueues(in FrameUpdateEvent ev)
         {
-            UpdateEntries(_updateEntries);
+            UpdateQueueEntries(_updateEntries);
         }
 
         internal static void UdpateLateQueues(in FrameUpdateEvent ev)
         {
-            UpdateEntries(_lateUpdateEntries);
+            UpdateQueueEntries(_lateUpdateEntries);
         }
 
 #if UNITY_5_3_OR_NEWER
         internal static void UpdateFixedQueues(in FrameUpdateEvent ev)
         {
-            UpdateEntries(_fixedUpdateEntries);
+            UpdateQueueEntries(_fixedUpdateEntries);
         }
 #endif
 
@@ -103,7 +103,7 @@ namespace PBBox.Core.Timing
             }
         }
 
-        private static void UpdateEntries(List<AQEntry> entries)
+        private static void UpdateQueueEntries(List<AQEntry> entries)
         {
             int readIndex = 0;
             int writeIndex = 0;

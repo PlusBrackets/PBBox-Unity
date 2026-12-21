@@ -69,7 +69,7 @@ namespace PBBox.Core.Timing
             };
         }
 
-        public static EventSubscription OnUpdate(ActionIn<FrameUpdateEvent> action, UpdateTiming timing = UpdateTiming.GameUpdate, int order = 0)
+        public static EventSubscription OnUpdate(ActionIn<FrameUpdateEvent> action, UpdateTiming timing = UpdateTiming.GameUpdate, short order = 0)
         {
             switch (timing)
             {

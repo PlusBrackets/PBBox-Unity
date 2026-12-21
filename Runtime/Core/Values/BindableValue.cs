@@ -144,7 +144,7 @@ namespace PBBox.Core.Values
             _onChangedNoParam -= onValueChanged;
         }
         
-        EventSubscription IEventSubject.Subscribe(Delegate handler, int order)
+        EventSubscription IEventSubject.Subscribe(Delegate handler, short order)
         {
             if (handler is Action<(T newValue, T oldValue)> onChanged)
             {
@@ -158,10 +158,10 @@ namespace PBBox.Core.Values
             {
                 return Subscribe(onChangedNoParam);
             }
-            throw new Log.FetalErrorException("Handler type not supported.", $"BindableProperty<{nameof(T)}>", Log.PBBoxLoggerName);
+            throw new NotSupportedException("Handler type not supported.");
         }
 
-        void IEventSubject.Unsubscribe(Delegate handler, int order)
+        void IEventSubject.Unsubscribe(Delegate handler, short order)
         {
             if (handler is Action<(T newValue, T oldValue)> onChanged)
             {

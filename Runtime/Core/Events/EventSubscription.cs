@@ -17,13 +17,13 @@ namespace PBBox.Core.Events
         private IEventSubject _subject;
         private WeakReference<IEventSubject> _weakSubject;
         private Delegate _handler;
-        private readonly int _order;
+        private readonly short _order;
         /// <summary>
         /// 该订阅结构体是否有效
         /// </summary>
         public bool IsValid => _handler != null && (_subject != null || (_weakSubject != null));
 
-        public EventSubscription(IEventSubject subject, Delegate handler, int order)
+        public EventSubscription(IEventSubject subject, Delegate handler, short order)
         {
             _subject = subject;
             _handler = handler;

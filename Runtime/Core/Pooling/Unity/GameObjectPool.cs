@@ -23,6 +23,7 @@ namespace PBBox.Core.Pooling.Unity
     public sealed partial class GameObjectPool : IObjectPool<PooledGameObject>, IObjectPool, IAsyncObjectPool<PooledGameObject>, ITimeoutCleanupPool, IDisposable
     {
         #region Fields
+        //? 考虑使用LinkedPool来实现，复用链表结构实现强制回收等操作
         private ObjectPool<PooledGameObject> _pool;
         private Dictionary<GameObject, PooledGameObject> _activeItems = new Dictionary<GameObject, PooledGameObject>();
         private GameObject _prefab;

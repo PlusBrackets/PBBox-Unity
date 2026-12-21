@@ -99,7 +99,7 @@ namespace PBBox.Core.Timing
             {
                 throw new ArgumentNullException(nameof(predicate));
             }
-            var task = RentNoCostTask();
+            var task = NoCostTask.SharedPool.Rent();
             task.Condition = predicate;
             task.Action = callback;
             CreateAndStoreUntilHandle(task);
@@ -118,7 +118,7 @@ namespace PBBox.Core.Timing
                 Log.Warning("Cancellation requested before Until started.", "Scheduler", Log.PBBoxLoggerName);
                 return default;
             }
-            var task = RentNoCostTask();
+            var task = NoCostTask.SharedPool.Rent();
             task.Condition = predicate;
             task.Action = callback;
             CreateAndStoreUntilHandle(task, token);
@@ -131,7 +131,7 @@ namespace PBBox.Core.Timing
             {
                 throw new ArgumentNullException(nameof(predicate));
             }
-            var task = RentNoCostTask<T>();
+            var task = NoCostTask<T>.SharedPool.Rent();
             task.Condition = predicate;
             task.Action = callback;
             task.Context = context;
@@ -150,7 +150,7 @@ namespace PBBox.Core.Timing
                 Log.Warning("Cancellation requested before Until started.", "Scheduler", Log.PBBoxLoggerName);
                 return default;
             }
-            var task = RentNoCostTask<T>();
+            var task = NoCostTask<T>.SharedPool.Rent();
             task.Condition = predicate;
             task.Action = callback;
             task.Context = context;
@@ -164,7 +164,7 @@ namespace PBBox.Core.Timing
             {
                 throw new ArgumentNullException(nameof(predicate));
             }
-            var task = RentCostTask();
+            var task = CostTask.SharedPool.Rent();
             task.Condition = predicate;
             task.Action = callbackWithCost;
             CreateAndStoreUntilHandle(task);
@@ -182,7 +182,7 @@ namespace PBBox.Core.Timing
                 Log.Warning("Cancellation requested before Until started.", "Scheduler", Log.PBBoxLoggerName);
                 return default;
             }
-            var task = RentCostTask();
+            var task = CostTask.SharedPool.Rent();
             task.Condition = predicate;
             task.Action = callbackWithCost;
             CreateAndStoreUntilHandle(task, token);
@@ -195,7 +195,7 @@ namespace PBBox.Core.Timing
             {
                 throw new ArgumentNullException(nameof(predicate));
             }
-            var task = RentCostTask<T>();
+            var task = CostTask<T>.SharedPool.Rent();
             task.Condition = predicate;
             task.Action = callbackWithCost;
             task.Context = context;
@@ -214,7 +214,7 @@ namespace PBBox.Core.Timing
                 Log.Warning("Cancellation requested before Until started.", "Scheduler", Log.PBBoxLoggerName);
                 return default;
             }
-            var task = RentCostTask<T>();
+            var task = CostTask<T>.SharedPool.Rent();
             task.Condition = predicate;
             task.Action = callbackWithCost;
             task.Context = context;

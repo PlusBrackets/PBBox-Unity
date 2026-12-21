@@ -11,7 +11,7 @@ namespace PBBox.Core.Pooling
     /// </summary>
     public interface IPoolHub<in TKey>
     {
-        bool IsDisposed{ get; }
+        bool IsDisposed { get; }
         /// <summary>
         /// 添加对指定键的对象池引用，用于管理该键对应的对象池生命周期, 返回当前引用计数，若对象池不存在则返回-1
         /// </summary>

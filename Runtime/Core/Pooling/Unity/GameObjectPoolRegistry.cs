@@ -157,7 +157,7 @@ namespace PBBox.Core.Pooling.Unity
         {
             if (_hub == null)
             {
-                _hub = _poolSource?.GetSource() ?? IPoolManager.Instance;
+                _hub = _poolSource?.GetSource() ?? GameObjectPool.Global;
             }
             return _hub;
         }

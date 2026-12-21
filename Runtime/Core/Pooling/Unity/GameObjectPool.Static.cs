@@ -7,6 +7,7 @@ using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using PBBox.Core.AssetManagement;
 using PBBox.Core.Timing;
+using System;
 
 namespace PBBox.Core.Pooling.Unity
 {
@@ -31,6 +32,8 @@ namespace PBBox.Core.Pooling.Unity
                 IsAutoClearExpried = true,
             }
         };
+
+        public static ObjectPoolHub<object> Global { get; } = new ObjectPoolHub<object>();
 
         internal static GameObjectPool CreateGameObjectFactoryInternal(GameObject prefab)
         {

@@ -63,7 +63,7 @@ namespace PBBox.Core.Pooling
                     {
                         return typedPool;
                     }
-                    Log.Warning($"Pool for key {key} is disposed. Unregistering it.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
+                    Log.Warning($"Pool for key {key} is disposed. Unregistering it.", nameof(ObjectPoolHub<TKey>), Log.PBBoxLoggerName);
                     //UnregisterPool(key);
                     _pools.Remove(key);
                     _poolReferenceCounts.Remove(key);
@@ -164,7 +164,7 @@ namespace PBBox.Core.Pooling
                 {
                     return pool.Return(obj);
                 }
-                Log.Warning($"Pool for key {key} is disposed. Unregistering it.", nameof(ObjectPoolManager), Log.PBBoxLoggerName);
+                Log.Warning($"Pool for key {key} is disposed. Unregistering it.", nameof(ObjectPoolHub<TKey>), Log.PBBoxLoggerName);
                 _pools.Remove(key);
                 _poolReferenceCounts.Remove(key);
             }

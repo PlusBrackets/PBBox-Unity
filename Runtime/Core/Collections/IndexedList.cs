@@ -2,6 +2,7 @@
 // Copyright (c) 2016-2026 PlusBrackets
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -17,25 +18,25 @@ namespace PBBox.Core.Collections
     /// <para>不能重复添加同一个元素，元素不能为null</para>
     /// </summary>
     /// <typeparam name="T"></typeparam>
-    public sealed class IndexedList<T> :ICollection<T>, IEnumerable<T> where T : class
+    public sealed class IndexedList<T> :ICollection<T>,IEnumerable<T> where T : class
     {
         /// <summary>
         /// 列表Count超过该值时开始优化
         /// </summary>
-        private const int OPTIMIZE_THRESHOLD = 48;
+        private const int OPTIMIZE_THRESHOLD = 64;
         /// <summary>
         /// 当列表中有效元素占比低于该值时进行压缩
         /// </summary>
-        private const float COMPACT_THRESHOLD = 0.68f;
+        private const float INVALID_REMOVE_THRESHOLD = 0.6f;
 
         private readonly List<T> _items;
         private Dictionary<T, int> _indexMap = null;
         private readonly bool _keepOrderly;
 
         /// <summary>
-        /// 列表顺序是否保持Add的顺序
+        /// 列表顺序是否保持Add的顺序，影响移除逻辑，保持顺序时移除使用墓碑法，否则使用swap-remove
         /// </summary>
-        public bool IsOrderly => _keepOrderly;
+        public bool IsKeepOrderly => _keepOrderly;
         /// <summary>
         /// 当前有效元素数量
         /// </summary>
@@ -48,10 +49,9 @@ namespace PBBox.Core.Collections
         /// <summary>
         /// 原始列表，包含所有元素，包括已删除的元素(已设置为null)，不要对它进行修改。使用 RawItems 进行for循环遍历可提高遍历性能
         /// </summary>
-        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         public List<T> RawItems => _items;
 
-        bool ICollection<T>.IsReadOnly => false;
+        public bool IsReadOnly => false;
 
         public IndexedList(bool keepOrderly = true)
         {
@@ -70,6 +70,10 @@ namespace PBBox.Core.Collections
         {
             if (_items.Count >= OPTIMIZE_THRESHOLD && _indexMap == null)
             {
+                if(_items.Count != Count)
+                {
+                    RemoveInvalidItemsWithIndexMap();
+                }
                 _indexMap = new Dictionary<T, int>(_items.Count);
                 for (int i = 0; i < _items.Count; i++)
                 {
@@ -81,34 +85,75 @@ namespace PBBox.Core.Collections
         /// <summary>
         /// 压缩列表，移除已删除的元素并更新索引映射
         /// </summary>
-        public void Compact()
+        public void RemoveInvalidItems()
         {
-            if (_indexMap == null || _items.Count == 0)
+            if (Count == _items.Count)
             {
                 return;
             }
-            int newIndex = 0;// 新的有效元素索引(空位索引)
-            var count = _items.Count;
-            for (int i = 0; i < count; i++)
+            if (_indexMap == null)
             {
-                if (_items[i] != null)
+                RemoveInvalidItemsNoIndexMap();
+            }
+            else
+            {
+                RemoveInvalidItemsWithIndexMap();
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool RemoveInvalidItemsIfNeeded()
+        {
+            if (Count < INVALID_REMOVE_THRESHOLD * _items.Count)
+            {
+                RemoveInvalidItems();
+                return true;
+            }
+            return false;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void RemoveInvalidItemsNoIndexMap()
+        {
+            int wirteIndex = 0;// 新的有效元素索引(空位索引)
+            var count = _items.Count;
+            for (int readIndex = 0; readIndex < count; readIndex++)
+            {
+                if (_items[readIndex] != null)
                 {
-                    if (i != newIndex)
+                    if (readIndex != wirteIndex)
                     {
-                        _items[newIndex] = _items[i];
-                        _indexMap[_items[i]] = newIndex;
+                        _items[wirteIndex] = _items[readIndex];
                     }
-                    newIndex++;
+                    wirteIndex++;
                 }
             }
-            _items.RemoveRange(newIndex, _items.Count - newIndex);
+            _items.RemoveRange(wirteIndex, _items.Count - wirteIndex);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void RemoveInvalidItemsWithIndexMap()
+        {
+            int wirteIndex = 0;// 新的有效元素索引(空位索引)
+            var count = _items.Count;
+            for (int readIndex = 0; readIndex < count; readIndex++)
+            {
+                if (_items[readIndex] != null)
+                {
+                    if (readIndex != wirteIndex)
+                    {
+                        _items[wirteIndex] = _items[readIndex];
+                        _indexMap[_items[readIndex]] = wirteIndex;
+                    }
+                    wirteIndex++;
+                }
+            }
+            _items.RemoveRange(wirteIndex, _items.Count - wirteIndex);
         }
 
         /// <summary>
         /// 尝试添加元素到列表，如果元素为null或已存在则返回false，否则返回true
         /// </summary>
-        /// <param name="item"></param>
-        /// <returns></returns>
         public bool TryAdd(T item)
         {
             if (item == null)
@@ -139,12 +184,37 @@ namespace PBBox.Core.Collections
             return false;
         }
 
+
         /// <summary>
-        /// 尝试从列表中移除元素
+        /// 添加元素到列表，不允许添加重复item，但未开始优化时不会检查重复。如果添加已存在的item，在开始优化后会报错
         /// </summary>
-        /// <param name="item"></param>
+        public void Add(T item)
+        {
+            if (item == null)
+            {
+                throw new ArgumentNullException(nameof(item));
+            }
+            if (_indexMap != null)
+            {
+                //已开始优化，使用索引映射添加
+                _indexMap.Add(item, _items.Count);
+                _items.Add(item);
+                Count++;
+            }
+            else
+            {
+                _items.Add(item);
+                Count++;
+                TryInitOptimize();
+            }
+        }
+
+        /// <summary>
+        /// 尝试从列表中移除指定元素
+        /// </summary>
+        /// <param name="tryRemoveInvalidItems">是否尝试移除无效元素，当列表中存在超过预定值的墓碑元素时会触发压缩操作</param>
         /// <returns></returns>
-        public bool TryRemove(T item)
+        public bool Remove(T item, bool tryRemoveInvalidItems)
         {
             if (item == null)
             {
@@ -155,16 +225,17 @@ namespace PBBox.Core.Collections
                 //已开始优化，使用索引映射快速删除
                 if (_indexMap.Remove(item, out int index))
                 {
-                    RemoveListImpl(index);
+                    RemoveListInternal(index, tryRemoveInvalidItems);
                     return true;
                 }
             }
             else
             {
-                //未开始优化，使用列表检查删除
-                if (_items.Remove(item))
+                //未开始优化，使用列表检查删除(墓碑法方便遍历中删除)
+                int index = _items.LastIndexOf(item);
+                if (index >= 0)
                 {
-                    Count--;
+                    RemoveListInternal(index, tryRemoveInvalidItems);
                     return true;
                 }
             }
@@ -172,7 +243,14 @@ namespace PBBox.Core.Collections
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void RemoveListImpl(int index)
+        public bool Remove(T item)
+        {
+            return Remove(item, true);
+        }
+
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void RemoveListInternal(int index, bool autoRemoveInvalidItems)
         {
             if (_keepOrderly)
             {
@@ -180,9 +258,9 @@ namespace PBBox.Core.Collections
                 _items[index] = null;
                 Count--;
                 //当当前有效元素占比低于一定阈值时，进行压缩
-                if (Count / (float)_items.Count < COMPACT_THRESHOLD)
+                if (autoRemoveInvalidItems && Count < INVALID_REMOVE_THRESHOLD * _items.Count)
                 {
-                    Compact();
+                    RemoveInvalidItems();
                 }
             }
             else
@@ -244,16 +322,6 @@ namespace PBBox.Core.Collections
             _items.CopyTo(array, arrayIndex);
         }
 
-        void ICollection<T>.Add(T item)
-        {
-            if (!TryAdd(item))
-            {
-                Log.Error($"Failed to add item: {item}, it may already exist in the list.", nameof(IndexedList<T>), Log.PBBoxLoggerName);
-            }
-        }
-
-        bool ICollection<T>.Remove(T item) => TryRemove(item);
-
         [StructLayout(LayoutKind.Auto)]
         public struct Enumerator : IEnumerator<T>, IEnumerator
         {
@@ -293,9 +361,6 @@ namespace PBBox.Core.Collections
                     return true;
                 }
                 return false;
-                //_curValue = NextVaildIitem();
-                //return _curValue != null;
-
             }
             
             public void Reset()
@@ -303,21 +368,6 @@ namespace PBBox.Core.Collections
                 _curIndex = 0;
                 _curValue = null;
             }
-
-            //[MethodImpl(MethodImplOptions.AggressiveInlining)]
-            //private T NextVaildIitem()
-            //{
-            //    _curIndex++;
-            //    while (_curIndex < _items.Count)
-            //    {
-            //        if (_items[_curIndex] != null)
-            //        {
-            //            return _items[_curIndex];
-            //        }
-            //        _curIndex++;
-            //    }
-            //    return null;
-            //}
         }
     }
 }

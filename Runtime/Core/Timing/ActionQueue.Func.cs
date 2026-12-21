@@ -10,9 +10,9 @@ using PBBox.Core.Pooling;
 
 namespace PBBox.Core.Timing
 {
-    public sealed partial class ActionQueue:IPoolReturnHandler
+    public sealed partial class ActionQueue : IPoolReturnHandler
     {
-        private static ObjectPool<ActionQueue> _sharedPool = ObjectPool.CreateGeneric<ActionQueue>();
+        private static ObjectPool<ActionQueue> _sharedPool = ObjectPool.CreateGeneric<ActionQueue>(ObjectPool.DefaultPoolParams);
 
         private static long _nextEntryId = 0;
 
@@ -35,7 +35,7 @@ namespace PBBox.Core.Timing
                 return _executionCompletionSource.GetSlimTask();
             }
         }
-        
+
         private void OnExecutionCompletionSourceConsumed(SlimTaskCompletionSource<bool> tcs)
         {
             if (tcs == _executionCompletionSource)
@@ -77,9 +77,9 @@ namespace PBBox.Core.Timing
             public readonly static ActionEntry Empty = new ActionEntry(0, null, null, 0);
 
             public readonly long Id;
+            public readonly float Cost;
             public readonly Action Action;
             public readonly Func<ValueTask> ActionAsync;
-            public readonly float Cost;
 
             public ActionEntry(long id, Action action, Func<ValueTask> actionAsync, float cost)
             {
@@ -169,7 +169,7 @@ namespace PBBox.Core.Timing
 
         public int GetPendingActionCount()
         {
-            return _actions.Count - _emptyActionCount;
+            return _actions.Count - _invalidActionCount;
         }
 
         public bool Remove(long id)
@@ -182,11 +182,11 @@ namespace PBBox.Core.Timing
                     if (_actions[i].Id == id && _actions[i].IsValid())
                     {
                         _actions[i] = ActionEntry.Empty;
-                        _emptyActionCount++;
+                        _invalidActionCount++;
                         return true;
                     }
                 }
-                if (_emptyActionCount > _actions.Count * 0.367f)
+                if (_invalidActionCount > _actions.Count * 0.367f)
                 {
                     RemoveInvalidActions();
                 }

@@ -14,8 +14,8 @@ namespace PBBox.Core.Timing
     #endif
     public static class FrameUpdateEvents
     {
-        internal static EventSubject<FrameUpdateEvent> OnUpdateInternal = new EventSubject<FrameUpdateEvent>();
-        internal static EventSubject<FrameUpdateEvent> OnLateUpdateInternal = new EventSubject<FrameUpdateEvent>();
+        internal static SubjectIn<FrameUpdateEvent> OnUpdateInternal = new SubjectIn<FrameUpdateEvent>();
+        internal static SubjectIn<FrameUpdateEvent> OnLateUpdateInternal = new SubjectIn<FrameUpdateEvent>();
         
         /// <summary>
         /// 帧更新事件
@@ -38,7 +38,7 @@ namespace PBBox.Core.Timing
         }
 
 #if UNITY_5_3_OR_NEWER
-        internal static EventSubject<FrameUpdateEvent> OnFixedUpdateInternal = new EventSubject<FrameUpdateEvent>();
+        internal static SubjectIn<FrameUpdateEvent> OnFixedUpdateInternal = new SubjectIn<FrameUpdateEvent>();
         /// <summary>
         /// Unity的FixedUpdate事件
         /// </summary>

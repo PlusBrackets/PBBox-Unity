@@ -3,134 +3,253 @@
 // SPDX-License-Identifier: MIT
  --------------------------------------------------------*/
 using System;
-using System.Collections.Generic;
+using PBBox.Core.Pooling;
+#if UNITY_5_3_OR_NEWER
+using Unity.Scripting.LifecycleManagement;
+#endif
 
 namespace PBBox.Core.Events
 {
-    public sealed partial class PbEventManager
+    public sealed partial class EventManager : IEventSubjectManager2
     {
-        private class TypedSubjectContainer
+        #region Subject Manager
+        public IEventSubject GetOrCreateSubject<T>(bool isLaterSubject = false) where T : IEvent
         {
-            public IEventSubject DefaultSubject;
-            public IEventSubject DefaultSubjectLater;
-
-            public EventSubject<T> GetOrCreateSubject<T>(bool isLater) where T : IEvent
+            var type = typeof(T);
+            if (!_typedSubjects.TryGetValue(type, out var container))
             {
-                if (isLater)
-                {
-                    return (DefaultSubjectLater ?? (DefaultSubjectLater = new EventSubject<T>())) as EventSubject<T>;
-                }
-                else
-                {
-                    return (DefaultSubject ?? (DefaultSubject = new EventSubject<T>())) as EventSubject<T>;
-                }
+                container = SubjectContainer.CreateAsSubject<T>();
+                _typedSubjects[type] = container;
+            }
+            return isLaterSubject ? container.SubjectLater : container.Subject;
+        }
+
+        public IEventSubject GetOrCreateSubjectIn<T>(bool isLaterSubject = false) where T : struct, IEvent
+        {
+            var type = typeof(T);
+            if (!_typedSubjects.TryGetValue(type, out var container))
+            {
+                container = SubjectContainer.CreateAsSubjectIn<T>();
+                _typedSubjects[type] = container;
+            }
+            return isLaterSubject ? container.SubjectLater : container.Subject;
+        }
+
+        public IEventSubject GetOrCreateSubject(int eventId, bool isLater = false)
+            => GetOrCreateSubjectInternal(eventId, isLater);
+
+        private GenericSubject GetOrCreateSubjectInternal(int eventId, bool isLater = false)
+        {
+            if (!_idSubjects.TryGetValue(eventId, out var container))
+            {
+                container = GenericSubjectContainer.Create();
+                _idSubjects[eventId] = container;
+            }
+            return isLater ? container.SubjectLater : container.Subject;
+        }
+
+        public IEventSubject GetSubject<T>(bool isLater = false) where T : IEvent
+        {
+            var type = typeof(T);
+            if (_typedSubjects.TryGetValue(type, out var container))
+            {
+                return isLater ? container.SubjectLater : container.Subject;
+            }
+            return null;
+        }
+
+        public IEventSubject GetSubjectIn<T>(bool isLater = false) where T : struct, IEvent
+        {
+            var type = typeof(T);
+            if (_typedSubjects.TryGetValue(type, out var container))
+            {
+                return isLater ? container.SubjectLater : container.Subject;
+            }
+            return null;
+        }
+
+        public IEventSubject GetSubject(int eventId, bool isLater = false)
+            => GetSubjectInternal(eventId, isLater);
+
+        private GenericSubject GetSubjectInternal(int eventId, bool isLater = false)
+        {
+            if (!_idSubjects.TryGetValue(eventId, out var container))
+            {
+                return null;
+            }
+            return isLater ? container.SubjectLater : container.Subject;
+        }
+        #endregion
+
+        private struct SubjectContainer
+        {
+            public readonly IEventSubject Subject;
+            public readonly IEventSubject SubjectLater;
+
+            private SubjectContainer(IEventSubject defaultSubject, IEventSubject defaultSubjectLater)
+            {
+                Subject = defaultSubject;
+                SubjectLater = defaultSubjectLater;
+            }
+
+            public static SubjectContainer CreateAsSubject<T>()
+            {
+                return new SubjectContainer(new Subject<T>(), new Subject<T>());
+            }
+
+            public static SubjectContainer CreateAsSubjectIn<T>() where T : struct
+            {
+                return new SubjectContainer(new SubjectIn<T>(), new SubjectIn<T>());
             }
         }
 
-        private class IdSubjectContainer
+        public struct GenericSubjectContainer
         {
-            public EventSubject Subject;
-            public EventSubject SubjectLater;
+            public readonly GenericSubject Subject;
+            public readonly GenericSubject SubjectLater;
 
-            public EventSubject GetOrCreateSubject(bool isLater)
+            private GenericSubjectContainer(GenericSubject defaultSubject, GenericSubject defaultSubjectLater)
             {
-                if (isLater)
-                {
-                    return SubjectLater ?? (SubjectLater = new EventSubject());
-                }
-                else
-                {
-                    return Subject ?? (Subject = new EventSubject());
-                }
+                Subject = defaultSubject;
+                SubjectLater = defaultSubjectLater;
+            }
+
+            public static GenericSubjectContainer Create()
+            {
+                return new GenericSubjectContainer(new GenericSubject(), new GenericSubject());
             }
         }
 
 
-        //TODO 视情况决定是否需要将PendingEvent进行池化处理
         private abstract class PendingEventBase
         {
             public abstract void Publish();
         }
 
-        private class PendingIdEvent : PendingEventBase
+        private sealed partial class PendingEvent : PendingEventBase, ILinkedPoolEntry<PendingEvent>
         {
-            public int EventId;
-            public EventSubject Subject;
-            public Action AfterPublish;
+#if UNITY_5_3_OR_NEWER
+            [AutoStaticsCleanup]
+#endif
+            private static LinkedPoolLite<PendingEvent> _sharedPool
+                = new LinkedPoolLite<PendingEvent>(static _ => new PendingEvent()).SetAutoClearExpried(true);
 
-            public PendingIdEvent(EventSubject subject, int eventId, Action afterPublish)
+            public static PendingEvent Rent(GenericSubject subject, Action afterPublish)
             {
-                Subject = subject;
-                EventId = eventId;
-                AfterPublish = afterPublish;
+                var pendingEvent = _sharedPool.Rent();
+                pendingEvent.Subject = subject;
+                pendingEvent.AfterPublish = afterPublish;
+                return pendingEvent;
+            }
+
+            public GenericSubject Subject;
+            public Action AfterPublish;
+            public PendingEvent Next { get; set; }
+
+            public override void Publish()
+            {
+                Subject.Publish();
+                AfterPublish?.Invoke();
+                Subject = null;
+                AfterPublish = null;
+                _sharedPool.Return(this);
+            }
+        }
+
+        private sealed partial class PendingEvent<TData> : PendingEventBase, ILinkedPoolEntry<PendingEvent<TData>>
+        {
+#if UNITY_5_3_OR_NEWER
+            [AutoStaticsCleanup]
+#endif
+            private static LinkedPoolLite<PendingEvent<TData>> _sharedPool
+                = new LinkedPoolLite<PendingEvent<TData>>(static _ => new PendingEvent<TData>()).SetAutoClearExpried(true);
+
+            public Subject<TData> Subject;
+            public GenericSubject SubjectGeneric;
+            private TData _eventData;
+            public Action<TData> AfterPublish;
+            public PendingEvent<TData> Next { get; set; }
+
+            public static PendingEvent<TData> Rent(Subject<TData> subject, TData eventData, Action<TData> afterPublish)
+            {
+                var pendingEvent = _sharedPool.Rent();
+                pendingEvent.Subject = subject;
+                pendingEvent.SubjectGeneric = null;
+                pendingEvent._eventData = eventData;
+                pendingEvent.AfterPublish = afterPublish;
+                return pendingEvent;
+            }
+
+            public static PendingEvent<TData> Rent(GenericSubject subjectGeneric, TData eventData, Action<TData> afterPublish)
+            {
+                var pendingEvent = _sharedPool.Rent();
+                pendingEvent.Subject = null;
+                pendingEvent.SubjectGeneric = subjectGeneric;
+                pendingEvent._eventData = eventData;
+                pendingEvent.AfterPublish = afterPublish;
+                return pendingEvent;
             }
 
             public override void Publish()
             {
-                Subject?.Publish();
-                AfterPublish?.Invoke();
+                Subject?.Publish(_eventData);
+                SubjectGeneric?.Publish(_eventData);
+                AfterPublish?.Invoke(_eventData);
+                Subject = null;
+                SubjectGeneric = null;
+                _eventData = default;
+                AfterPublish = null;
+                _sharedPool.Return(this);
             }
         }
 
-        private class PendingIdEvent<TData> : PendingEventBase
+        private sealed partial class PendingEventIn<TData> : PendingEventBase, ILinkedPoolEntry<PendingEventIn<TData>> where TData : struct
         {
-            public int EventId;
-            public EventSubject Subject;
+#if UNITY_5_3_OR_NEWER
+            [AutoStaticsCleanup]
+#endif
+            private static LinkedPoolLite<PendingEventIn<TData>> _sharedPool
+                = new LinkedPoolLite<PendingEventIn<TData>>(static _ => new PendingEventIn<TData>()).SetAutoClearExpried(true);
+
+            public static PendingEventIn<TData> Rent(SubjectIn<TData> subject, in TData eventData, Action<TData> afterPublish)
+            {
+                var pendingEvent = _sharedPool.Rent();
+                pendingEvent.Subject = subject;
+                pendingEvent.SubjectGeneric = null;
+                pendingEvent._eventData = eventData;
+                pendingEvent.AfterPublish = afterPublish;
+                return pendingEvent;
+            }
+
+            public static PendingEventIn<TData> Rent(GenericSubject subjectGeneric, in TData eventData, Action<TData> afterPublish)
+            {
+                var pendingEvent = _sharedPool.Rent();
+                pendingEvent.Subject = null;
+                pendingEvent.SubjectGeneric = subjectGeneric;
+                pendingEvent._eventData = eventData;
+                pendingEvent.AfterPublish = afterPublish;
+                return pendingEvent;
+            }
+
+            public SubjectIn<TData> Subject;
+            public GenericSubject SubjectGeneric;
             private TData _eventData;
-            private bool _isInParamEvent;
             public Action<TData> AfterPublish;
 
-            public PendingIdEvent(EventSubject subject, int eventId, TData eventData, bool isInParamEvent, Action<TData> afterPublish)
-            {
-                Subject = subject;
-                EventId = eventId;
-                _eventData = eventData;
-                _isInParamEvent = isInParamEvent;
-                AfterPublish = afterPublish;
-            }
+            public PendingEventIn<TData> Next { get; set; }
+
 
             public override void Publish()
             {
-                if (_isInParamEvent)
-                {
-                    Subject?.Publish(in _eventData);
-                }
-                else
-                {
-                    Subject?.Publish(_eventData);
-                }
+                Subject?.Publish(in _eventData);
+                SubjectGeneric?.Publish(in _eventData);
                 AfterPublish?.Invoke(_eventData);
+                Subject = null;
+                SubjectGeneric = null;
+                _eventData = default;
+                AfterPublish = null;
+                _sharedPool.Return(this);
             }
         }
-
-        private class PendingTypedEvent<TEvent> : PendingEventBase where TEvent : IEvent
-        {
-            private EventSubject<TEvent> Subject;
-            private TEvent _event;
-            private bool _isInParamEvent;
-            private Action<TEvent> AfterPublish;
-
-            public PendingTypedEvent(EventSubject<TEvent> subject, TEvent ev, bool isInParamEvent, Action<TEvent> afterPublish)
-            {
-                Subject = subject;
-                _event = ev;
-                _isInParamEvent = isInParamEvent;
-                AfterPublish = afterPublish;
-            }
-
-            public override void Publish()
-            {
-                if (_isInParamEvent)
-                {
-                    Subject?.Publish(in _event);
-                }
-                else
-                {
-                    Subject?.Publish(_event);
-                }
-                AfterPublish?.Invoke(_event);
-            }
-        }
-
     }
 }

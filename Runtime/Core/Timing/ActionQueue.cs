@@ -55,7 +55,7 @@ namespace PBBox.Core.Timing
         private int _nextActionIndex;
         private long? _currentActionId;
         // 已被设置为空的ActionEntry数，用于优化移除操作
-        private int _emptyActionCount = 0;
+        private int _invalidActionCount = 0;
         private float _frameCostBudget = 100f;
         private float _frameTimeMsBudget = float.PositiveInfinity;
         // 每帧时间检查的精度，表示每隔多少个动作检查一次时间
@@ -145,7 +145,7 @@ namespace PBBox.Core.Timing
         {
             _actions.Clear();
             _nextActionIndex = 0;
-            _emptyActionCount = 0;
+            _invalidActionCount = 0;
             FinishExecution(false);
         }
 
@@ -184,6 +184,10 @@ namespace PBBox.Core.Timing
             try
             {
                 onCompleted?.Invoke(this);
+            }
+            catch(Exception ex)
+            {
+                Log.Error($"Exception occurred in onCompleted callback: {ex}", nameof(ActionQueue), Log.PBBoxLoggerName);
             }
             finally
             {
@@ -241,6 +245,7 @@ namespace PBBox.Core.Timing
                 cost += _awaitingTaskCost;
                 _awaitingTaskCost = 0;
                 actionsSinceLastTimeCheck++;
+                // 每处理一定数量的动作后，检查时间预算是否已用尽
                 if (_frameTimeMsBudget < 1000f && actionsSinceLastTimeCheck >= _frameTimeCheckPrecision)
                 {
                     elapsedTicks = Stopwatch.GetTimestamp() - startTicks;
@@ -258,7 +263,7 @@ namespace PBBox.Core.Timing
                 if (_mode != ExecuteMode.KeepAction && _mode != ExecuteMode.Loop)
                 {
                     _actions[_nextActionIndex] = ActionEntry.Empty;
-                    _emptyActionCount++;
+                    _invalidActionCount++;
                 }
                 _nextActionIndex++;
                 if(_mode == ExecuteMode.Loop && _nextActionIndex >= _actions.Count)
@@ -314,7 +319,7 @@ namespace PBBox.Core.Timing
             {
                 FinishExecution(true);
             }
-            else if (_emptyActionCount > _actions.Count * 0.367f)
+            else if (_invalidActionCount > _actions.Count * 0.367f)
             {
                 RemoveInvalidActions();
             }
@@ -325,18 +330,18 @@ namespace PBBox.Core.Timing
             if (_actions == null || _actions.Count == 0)
             {
                 _nextActionIndex = 0;
-                _emptyActionCount = 0;
+                _invalidActionCount = 0;
                 return;
             }
-            if (_emptyActionCount == 0)
+            if (_invalidActionCount == 0)
             {
                 return;
             }
-            if (_emptyActionCount == _actions.Count)
+            if (_invalidActionCount == _actions.Count)
             {
                 _actions.Clear();
                 _nextActionIndex = 0;
-                _emptyActionCount = 0;
+                _invalidActionCount = 0;
                 return;
             }
             //双指针
@@ -349,7 +354,6 @@ namespace PBBox.Core.Timing
                     if (writeIndex != readIndex)
                     {
                         _actions[writeIndex] = _actions[readIndex];
-                        _actions[readIndex] = ActionEntry.Empty;
                         if (_nextActionIndex > writeIndex && _nextActionIndex <= readIndex)
                         {
                             // 如果_nextActionIndex在被移动的范围内，则更新为writeIndex
@@ -363,7 +367,7 @@ namespace PBBox.Core.Timing
             {
                 _actions.RemoveRange(writeIndex, count - writeIndex);
             }
-            _emptyActionCount = 0;
+            _invalidActionCount = 0;
         }
 
         public void Dispose()
